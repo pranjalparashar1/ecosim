@@ -40,7 +40,7 @@ Ink reads at least 3:1 on every wash and text at least 4.5:1 on paper, checked b
 2. The sign always reads “$1 = ₹95” with the rupee’s direction in words under it.
 3. Never “wrong”, “incorrect” or “failed”. A worse call reads as what it cost: “Waiting cost you ₹500.”
 4. Sentence case, Indian number format for rupees.
-5. A button says what happens: “Buy dollars now”, “Wait a day”, “Next day”.
+5. A button says what happens: “Buy 2 today, 2 tomorrow”, “Go on”, “Next day”.
 
 ## Motion
 
@@ -54,10 +54,19 @@ Only transform and opacity are animated.
 | The sign changes | The price pops once | 320 ms |
 | A swap | Your notes cross to the clerk and the others come back | 760 ms each |
 | A good call | The lead hops twice | 920 ms |
+| Something new in the scene | Fades in | 600 ms |
 | Pressing | Scale to 0.97, springs back on release | 360 ms |
 
 With reduced motion on, everything jumps to its end and the lines stop breathing.
 
 ## Layout
 
-One page that never scrolls. The header (pot, chapter, menu) sits at the top, the news slip under it, the buttons at the bottom, and the scene fills the space between. On a wide screen the scene keeps its size and shows more of the town on either side.
+One page that never scrolls. The home screen has the name, Meera and Kabir standing in the town, and the three chapters as slips of paper. In a chapter the header (pot, chapter name, the house that goes home) sits at the top, the news slip under it, the buttons at the bottom, and the scene fills the space between. On a wide screen the scene keeps its size and shows more of the town on either side.
+
+## Pacing
+
+A chapter opens like a picture book: one line at a time, each line bringing one new thing into the scene (the lead, what they trade, the counter, the sign, one crowd, then the other). During the days only the lead being played is drawn. The other lead walks in at the end of the chapter, as the story crosses the counter.
+
+## The trade
+
+Each trade is chosen with − and + either side of the amount, which shows the lots, the dollars, today’s rate and what they come to: “$200 × ₹90 = ₹18,000”. The button under it says what will happen: “Buy 2 today, 2 tomorrow”.

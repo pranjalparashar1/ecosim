@@ -5,13 +5,17 @@ import { inr, usd } from './format.js';
 import { exporterProfit, importerProfit, rateFor, rupeeMove, rupeesFor } from './market.js';
 import { random } from './sketch.js';
 
+const STEPS = ['intro', 'choose', 'result', 'end'];
+
 export const newGame = (seed) => ({
   chapter: 'meera',
+  step: 'intro', // intro, then choose and result for each day. 'end' closes a chapter.
+  beat: 0, // the line of the intro being read
   day: 0,
-  step: 'choose', // choose, then result, then the next day. 'end' closes a chapter.
-  choice: null,
+  choice: null, // lots swapped today on a split day, or a deal's id
   saved: 0, // rupees in the pot this chapter
   run: 0, // good calls in a row on "Any day"
+  done: [], // chapters played to the end
   seed: seed >>> 0,
 });
 
@@ -36,7 +40,7 @@ function anyDay({ seed, day }) {
   return { kind: 'time', event: now[day % DECK.length], role };
 }
 
-/** Everything the screen needs to know about the day, with each option already worked out. */
+/** Everything the screen needs to know about the day, with every choice already worked out. */
 export function today(state) {
   const chapter = CHAPTERS[state.chapter];
   const plan = chapter.days ? { role: chapter.role, ...chapter.days[state.day] } : anyDay(state);
@@ -51,42 +55,54 @@ export function today(state) {
     to: event.crowd,
     goldPrice: event.goldPrice ?? ROLES.importer.goldPrice,
   };
-  return { ...day, options: optionsFor(day, plan.deals) };
+  return plan.kind === 'deal' ? { ...day, options: dealOptions(day, plan.deals) } : { ...day, ...lotsFor(day) };
 }
 
 /* ---------- What each choice is worth ---------- */
 
-function optionsFor(day, deals) {
-  const { role, kind } = day;
-  const [before, after] = [rateFor(day.from), rateFor(day.to)];
+function dealOptions(day, deals) {
+  const rate = rateFor(day.to);
+  return deals.map(({ id, label, says, extra, ...order }) => ({
+    id,
+    label,
+    says,
+    profit: exporterProfit({ ...ROLES.exporter, ...order, rate })
+      + (extra ? exporterProfit({ ...ROLES.exporter, ...extra, rate }) : 0),
+  }));
+}
 
-  if (kind === 'deal') {
-    return deals.map(({ id, label, says, extra, ...order }) => ({
-      id,
-      label,
-      says,
-      rate: after,
-      profit: exporterProfit({ ...ROLES.exporter, ...order, rate: after })
-        + (extra ? exporterProfit({ ...ROLES.exporter, ...extra, rate: after }) : 0),
-    }));
-  }
-
-  const { goldPrice } = day;
-  const { shirts, price } = ROLES.exporter;
-  const dollars = role === 'importer' ? goldPrice : shirts * price;
+/** A day of lots: how many there are, what one is worth in dollars, and its profit today and tomorrow. */
+function lotsFor(day) {
+  const { role, goldPrice } = day;
+  const { lots } = ROLES[role];
+  const [today, tomorrow] = [rateFor(day.from), rateFor(day.to)];
+  const dollars = role === 'importer' ? goldPrice : ROLES.exporter.shirts * ROLES.exporter.price;
   const profit = (rate) => (role === 'importer'
     ? importerProfit({ ...ROLES.importer, goldPrice, rate })
     : exporterProfit({ ...ROLES.exporter, rate }));
-  const swapped = inr(rupeesFor(dollars, before));
+  return {
+    lots,
+    least: day.kind === 'first' ? 1 : 0,
+    start: day.kind === 'first' ? lots : lots / 2,
+    dollars,
+    rate: today,
+    each: { now: profit(today), later: profit(tomorrow) },
+  };
+}
 
-  if (kind === 'first') {
-    const label = role === 'importer' ? `Swap ${swapped} for ${usd(dollars)}` : `Swap ${usd(dollars)} for ${swapped}`;
-    return [{ id: 'now', label, rate: before, profit: profit(before) }];
-  }
-  return [
-    { id: 'now', label: role === 'importer' ? 'Buy dollars now' : 'Sell dollars now', amount: swapped, rate: before, profit: profit(before) },
-    { id: 'wait', label: 'Wait a day', amount: '₹ ?', rate: after, profit: profit(after) },
-  ];
+const lotWord = (role, n) => ROLES[role].lot[n === 1 ? 0 : 1];
+
+/** The words beside the − and + buttons, and on the button that makes the swap. */
+export function lotCopy(day, n) {
+  const verb = day.role === 'importer' ? 'Buy' : 'Sell';
+  const dollars = n * day.dollars;
+  const sum = `${usd(dollars)} × ${inr(day.rate)} = ${inr(rupeesFor(dollars, day.rate))}`;
+  let action;
+  if (day.kind === 'first') action = `${verb} ${n} ${lotWord(day.role, n)}`;
+  else if (n === day.lots) action = `${verb} all ${n} today`;
+  else if (n === 0) action = `Wait, ${verb.toLowerCase()} all tomorrow`;
+  else action = `${verb} ${n} today, ${day.lots - n} tomorrow`;
+  return { count: `${n} ${lotWord(day.role, n)}`, sum, action };
 }
 
 const people = (n, more, verb) => (n === 1 ? `1 ${more} person ${verb}s` : `${n} ${more} people ${verb}`);
@@ -100,34 +116,38 @@ export function reason({ from, to }) {
   return 'Nobody new at the counter.';
 }
 
-/** How the chosen option turned out beside the other one. */
+/** How the choice turned out. `lean` says whether it leaned the better way: right, even or wrong. */
 export function outcome(state) {
   const day = today(state);
-  const chosen = day.options.find((o) => o.id === state.choice);
-  const other = day.options.find((o) => o !== chosen);
-  const best = Math.max(...day.options.map((o) => o.profit));
-  const gap = other ? Math.abs(chosen.profit - other.profit) : 0;
-  const good = chosen.profit === best;
-  return {
-    profit: chosen.profit,
-    good,
-    matters: gap > 0,
-    move: rupeeMove(rateFor(day.to), rateFor(day.from)),
-    lines: linesFor(day, chosen, { gap, good }),
-  };
+  const move = rupeeMove(rateFor(day.to), rateFor(day.from));
+  if (day.kind === 'deal') {
+    const chosen = day.options.find((o) => o.id === state.choice);
+    const best = Math.max(...day.options.map((o) => o.profit));
+    const good = chosen.profit === best;
+    return { profit: chosen.profit, lean: good ? 'right' : 'wrong', good, matters: true, move, lines: [chosen.says, `You keep ${inr(chosen.profit)}.`] };
+  }
+  const now = state.choice;
+  if (day.kind === 'first') {
+    const profit = now * day.each.now;
+    const lines = day.role === 'importer'
+      ? [`${now} ${lotWord('importer', now)} sold for ${inr(now * ROLES.importer.sellPrice)}.`, `You keep ${inr(profit)}.`]
+      : [`Making the shirts cost ${inr(now * ROLES.exporter.shirts * ROLES.exporter.cost)}.`, `You keep ${inr(profit)}.`];
+    return { profit, lean: 'even', good: true, matters: false, move, lines };
+  }
+  const later = day.lots - now;
+  const profit = now * day.each.now + later * day.each.later;
+  const gain = day.each.now - day.each.later; // what each lot swapped today made over waiting
+  const lean = gain === 0 || now * 2 === day.lots ? 'even' : (gain > 0) === (now * 2 > day.lots) ? 'right' : 'wrong';
+  return { profit, lean, good: lean !== 'wrong', matters: gain !== 0, move, lines: [reason(day), verdict(day, now, gain)] };
 }
 
-function linesFor(day, chosen, { gap, good }) {
-  if (day.kind === 'first') {
-    return day.role === 'importer'
-      ? [`Gold sold for ${inr(ROLES.importer.sellPrice)}.`, `You keep ${inr(chosen.profit)}.`]
-      : [`Making them cost ${inr(ROLES.exporter.shirts * ROLES.exporter.cost)}.`, `You keep ${inr(chosen.profit)}.`];
-  }
-  if (day.kind === 'deal') return [chosen.says, `You keep ${inr(chosen.profit)}.`];
-  if (gap === 0) return [reason(day), 'The sign didn’t move.'];
-  const waited = chosen.id === 'wait';
-  if (good) return [reason(day), `${waited ? 'Waiting' : 'Not waiting'} ${day.role === 'importer' ? 'saved' : 'made'} you ${inr(gap)}.`];
-  return [reason(day), waited ? `Waiting cost you ${inr(gap)}.` : `Tomorrow was better by ${inr(gap)}.`];
+function verdict({ role, lots }, now, gain) {
+  if (gain === 0) return 'The sign didn’t move.';
+  const [won, extra] = role === 'importer' ? ['saved', ''] : ['earned', ' extra'];
+  const doing = role === 'importer' ? 'Buying' : 'Selling';
+  const later = lots - now;
+  if (gain > 0) return now > 0 ? `${doing} ${now} today ${won} ${inr(now * gain)}${extra}.` : `Waiting cost you ${inr(lots * gain)}.`;
+  return later > 0 ? `Waiting on ${later} ${won} ${inr(-later * gain)}${extra}.` : `Waiting would have ${won} ${inr(-lots * gain)}${extra}.`;
 }
 
 /** How each lead feels about the rate on the sign. Kabir minds losing orders more. */
@@ -141,29 +161,54 @@ export function moods(crowd) {
   };
 }
 
+/** What the scene shows at this point of the chapter. */
+export function shows(state) {
+  const chapter = CHAPTERS[state.chapter];
+  if (state.step === 'intro') return chapter.intro[state.beat].show;
+  if (state.step === 'end') return chapter.end.show;
+  return ['lead', 'counter', 'sign', 'wanted', 'offered'];
+}
+
+/** Who is playing: the chapter's lead, or on "Any day" whoever today's news is for. */
+export const playing = (state) => CHAPTERS[state.chapter].role ?? (state.step === 'intro' ? 'importer' : today(state).role);
+
 /* ---------- Moves ---------- */
 
 /** Actions that change the game. Developer mode can hold these back. */
-export const COMMITS = new Set(['choose', 'next', 'chapter']);
+export const COMMITS = new Set(['beat', 'choose', 'next', 'chapter']);
+
+const allowed = (state, choice) => {
+  const day = today(state);
+  if (day.kind === 'deal') return day.options.some((o) => o.id === choice);
+  return Number.isInteger(choice) && choice >= day.least && choice <= day.lots;
+};
 
 export function reduce(state, action) {
   switch (action.type) {
+    case 'beat': {
+      if (state.step !== 'intro') return state;
+      const last = state.beat === CHAPTERS[state.chapter].intro.length - 1;
+      return last ? { ...state, step: 'choose', beat: 0 } : { ...state, beat: state.beat + 1 };
+    }
     case 'choose': {
-      if (state.step !== 'choose' || !today(state).options.some((o) => o.id === action.id)) return state;
-      const chosen = { ...state, step: 'result', choice: action.id };
-      const { profit, good } = outcome(chosen);
-      const counts = state.chapter === 'anyday';
-      return { ...chosen, saved: state.saved + profit, run: counts ? (good ? state.run + 1 : 0) : state.run };
+      if (state.step !== 'choose' || !allowed(state, action.choice)) return state;
+      const chosen = { ...state, step: 'result', choice: action.choice };
+      const { profit, lean } = outcome(chosen);
+      const run = state.chapter !== 'anyday' || lean === 'even' ? state.run : lean === 'right' ? state.run + 1 : 0;
+      return { ...chosen, saved: state.saved + profit, run };
     }
     case 'next': {
-      if (state.step === 'end') return reduce(state, { type: 'chapter', chapter: CHAPTER_ORDER[CHAPTER_ORDER.indexOf(state.chapter) + 1] });
+      if (state.step === 'end') {
+        const next = CHAPTER_ORDER[CHAPTER_ORDER.indexOf(state.chapter) + 1];
+        return reduce({ ...state, done: [...new Set([...state.done, state.chapter])] }, { type: 'chapter', chapter: next });
+      }
       if (state.step !== 'result') return state;
       const { days } = CHAPTERS[state.chapter];
       if (days && state.day === days.length - 1) return { ...state, step: 'end', choice: null };
       return { ...state, day: state.day + 1, step: 'choose', choice: null };
     }
     case 'chapter':
-      return { ...newGame(state.seed + 1), chapter: action.chapter };
+      return { ...newGame(state.seed + 1), chapter: action.chapter, done: state.done };
     default:
       throw new Error(`Unknown action: ${action.type}`);
   }
@@ -178,11 +223,13 @@ export function restore(text) {
     return null;
   }
   const whole = (n) => Number.isInteger(n) && n >= 0;
-  if (!s || !CHAPTER_ORDER.includes(s.chapter) || !whole(s.day) || !whole(s.run) || !whole(s.seed) || !Number.isFinite(s.saved)) return null;
-  const { days } = CHAPTERS[s.chapter];
-  if (days && s.day >= days.length) return null;
-  if (!['choose', 'result', 'end'].includes(s.step) || (s.step === 'end' && !days)) return null;
-  if (s.step === 'result' && !today(s).options.some((o) => o.id === s.choice)) return null;
-  const { chapter, day, step, choice, saved, run, seed } = s;
-  return { chapter, day, step, choice, saved, run, seed };
+  if (!s || !CHAPTER_ORDER.includes(s.chapter) || !STEPS.includes(s.step)) return null;
+  if (![s.day, s.beat, s.run, s.seed].every(whole) || !Number.isFinite(s.saved)) return null;
+  if (!Array.isArray(s.done) || !s.done.every((c) => CHAPTER_ORDER.includes(c))) return null;
+  const { days, intro } = CHAPTERS[s.chapter];
+  if ((days && s.day >= days.length) || s.beat >= intro.length) return null;
+  if (s.step === 'end' && !days) return null;
+  if (s.step === 'result' && !allowed(s, s.choice)) return null;
+  const { chapter, step, beat, day, choice, saved, run, done, seed } = s;
+  return { chapter, step, beat, day, choice: step === 'result' ? choice : null, saved, run, done, seed };
 }
