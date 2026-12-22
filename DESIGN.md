@@ -1,14 +1,22 @@
 # Design
 
+## The feel
+
+A picture book left open on the desk at night. Ink lines on warm paper, a little watercolour under each drawing, and handwriting for every word. Nothing flashes and nothing is graded. The player learns by watching the counter: news comes, people walk up or leave, and the sign changes.
+
 ## Brand slot
 
 - **Name:** The Dollar Counter
-- **Idea:** everything happens at one counter. The dark board is the counter's rate board, and the two crowds are rows of blocks that can be counted.
-- **Themes:** `light` and `dark`. The game follows the phone's setting, and there is no switch.
-- **Paper and ink:** the lavender of the ₹100 note, with deep violet ink.
-- **Accent:** violet, `--accent`. At least 4.5:1 on every surface, checked by `npm run check`.
-- **Fonts:** `system-ui` for reading. Anek Latin, drawn by Ek Type in Mumbai, for headings and the board. It is under the SIL Open Font License (`fonts/OFL.txt`) and cut down to 36 KB.
-- **Icon:** a teller's window, yellow on violet.
+- **Idea:** everything happens at one counter. People who want dollars queue on the left, people who have dollars on the right, and the sign above the clerk says what $1 costs.
+- **Themes:** `light` (paper by day) and `dark` (the same page by lamplight). The game follows the device's setting, and there is no switch.
+- **Font:** Kalam, a handwriting face by the Indian Type Foundry, under the SIL Open Font License (`fonts/OFL.txt`). Cut down to Latin and the ₹ sign.
+- **Icon:** the rupee coin from the game, smiling.
+
+## Drawing
+
+- Every drawing is a list of shapes in `src/pictures.js`. `src/sketch.js` traces them with a seeded wobble, so the same drawing always wobbles the same way.
+- The ink is traced twice and the two tracings take turns a little over twice a second, so lines seem to breathe. Reduced motion stops it.
+- Washes sit slightly off the ink, as a quick watercolour would.
 
 ## Colour roles
 
@@ -16,43 +24,40 @@ Components use the tokens at the top of `styles.css` and never a literal colour.
 
 | Token | Use |
 | --- | --- |
-| `--bg`, `--surface` | The page, and anything that can be tapped or that holds the crowd |
-| `--fg`, `--muted` | Main text, and secondary text |
-| `--fill`, `--fill-strong`, `--line` | Ink at low strength, for quiet boxes and rules |
-| `--accent`, `--cta` | Selection and small controls, and the main button |
-| `--board`, `--board-fg`, `--board-num` | The rate board |
-| `--importer`, `--exporter` | People who want dollars, and people who have them |
+| `--bg`, `--surface` | The paper, and slips of paper that sit on it (news, buttons) |
+| `--fg`, `--muted`, `--line` | Ink, faint pencil, and the edge of a slip |
+| `--accent` | The current chapter in the menu, and keyboard focus |
+| `--ochre`, `--clay`, `--brick` | Washes for gold, rupees, earth and Meera |
+| `--sage`, `--moss`, `--mist` | Washes for dollars, shirts and Kabir |
+| `--wood`, `--card`, `--dark` | The desk, the sign, and windows |
+| `--dusk` | The veil that falls when a night passes |
 
-Colour is never the only signal. The rupee's direction is always a word with a mark (▼ weaker, ▲ stronger, = unchanged). Blocks added since a normal day are striped, and missing ones are dashed outlines.
-
-## Type scale
-
-| Token | Size | Use |
-| --- | --- | --- |
-| `--t-small` | 14 | Notes, tables, the board's second line |
-| `--t-body` | 17 | Story text |
-| `--t-lead` | 20 | Questions, buttons, totals |
-| `--t-title` | 30 | Screen titles |
-| `--t-rate` | 40 | The rate on the board |
-| `--t-hero` | 64 | The name on the start page |
-
-Numbers use `tabular-nums`.
+Ink reads at least 3:1 on every wash and text at least 4.5:1 on paper, checked by `npm run check`. Colour is never the only signal: the sign always says “rupee weaker”, “stronger” or “the same”, the coin shrinks or grows, and faces frown or smile.
 
 ## Copy rules
 
-1. Never say that a rate rose or fell. Write the full form: “$1 now costs ₹95. It was ₹90. The rupee is weaker.”
-2. Every rate on screen has “stronger”, “weaker” or “unchanged” with it. The one exception is while that is the question being asked.
-3. Never use “wrong”, “incorrect” or “failed”. A missed prediction starts with “Not quite”.
-4. Sentence case, short sentences, Indian number format.
-5. A button says what happens next in the story, not “Next”.
+1. At most eight words at a time. The tests check every line the game can show.
+2. The sign always reads “$1 = ₹95” with the rupee’s direction in words under it.
+3. Never “wrong”, “incorrect” or “failed”. A worse call reads as what it cost: “Waiting cost you ₹500.”
+4. Sentence case, Indian number format for rupees.
+5. A button says what happens: “Buy dollars now”, “Wait a day”, “Next day”.
 
 ## Motion
 
-| Moment | What moves | Curve | Time |
-| --- | --- | --- | --- |
-| A new screen | Opacity | `cubic-bezier(0.25, 0.6, 0.3, 1)` | 320 ms |
-| Blocks joining or leaving | `scaleX`, one after another | the same | 320 ms, 70 ms apart |
-| Pressing | Scale to 0.97, at once | none | 0 ms |
-| Letting go | Back to full size | `cubic-bezier(0.3, 1.6, 0.5, 1)` | 360 ms |
+Only transform and opacity are animated.
 
-With reduced motion on, all of these jump to their end state.
+| Moment | What moves | Time |
+| --- | --- | --- |
+| News arrives | The slip drops in and fades up | 420 ms |
+| A night passes | Sun sets, moon crosses, a dusk veil | 1.9 s |
+| Someone joins or leaves | Walks in from the side with a bob | 1 s each, 340 ms apart |
+| The sign changes | The price pops once | 320 ms |
+| A swap | Your notes cross to the clerk and the others come back | 760 ms each |
+| A good call | The lead hops twice | 920 ms |
+| Pressing | Scale to 0.97, springs back on release | 360 ms |
+
+With reduced motion on, everything jumps to its end and the lines stop breathing.
+
+## Layout
+
+One page that never scrolls. The header (pot, chapter, menu) sits at the top, the news slip under it, the buttons at the bottom, and the scene fills the space between. On a wide screen the scene keeps its size and shows more of the town on either side.

@@ -1,5 +1,4 @@
-// Automatic updates. A new build waits until the player is on the start page, because
-// progress is not saved and a reload mid-story would lose it.
+// Automatic updates. A new build waits until the caller says a reload would interrupt nothing.
 
 import { BUILD, ONE_FILE } from './version.js';
 import { KEYS, read, write } from './storage.js';

@@ -1,6 +1,7 @@
-// Every localStorage read and write goes through here. The game itself saves no progress.
+// Every localStorage read and write goes through here.
 
 export const KEYS = {
+  game: 'dollarcounter.game.v1',
   dev: 'dollarcounter.dev',
   dock: 'dollarcounter.dev.dock.v1',
   curtain: 'dollarcounter.curtain.v1',
@@ -17,7 +18,7 @@ export function read(key) {
   try {
     return localStorage.getItem(key);
   } catch {
-    return null; // Storage is blocked here. Nothing stored is needed to play.
+    return null; // Storage is blocked here. The game plays on without it.
   }
 }
 

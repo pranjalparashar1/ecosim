@@ -39,7 +39,7 @@ function tokenFor(value) {
   const sample = document.createElement('i');
   document.body.append(sample);
   let found = null;
-  for (const name of ['bg', 'surface', 'fg', 'muted', 'fill', 'fill-strong', 'line', 'accent', 'cta', 'cta-fg', 'board', 'board-fg', 'board-num', 'importer', 'exporter']) {
+  for (const name of ['bg', 'surface', 'fg', 'muted', 'line', 'accent', 'dusk', 'card', 'ochre', 'sage', 'clay', 'brick', 'moss', 'wood', 'dark', 'mist']) {
     sample.style.color = root.getPropertyValue(`--${name}`);
     if (getComputedStyle(sample).color === value) { found = `--${name}`; break; }
   }
@@ -184,8 +184,8 @@ export function startDevMode(APP) {
       out.textContent = [
         `version ${APP.version}, build ${APP.build}`,
         `theme ${document.documentElement.dataset.theme}`,
-        `screen ${s.at}, started from ${s.entry ?? 'nothing yet'}`,
-        `answered ${Object.keys(s.checked).length}, decided ${Object.keys(s.decisions).length}`,
+        `chapter ${s.chapter}, day ${s.day + 1}, ${s.step}${s.choice ? ` (${s.choice})` : ''}`,
+        `saved ${s.saved}, run ${s.run}, seed ${s.seed}`,
         `insets ${insets(probe).join(' ')}`,
         `display ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}`,
         `updates ${APP.updates.status}`,
