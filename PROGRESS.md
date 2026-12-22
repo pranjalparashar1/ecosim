@@ -2,13 +2,12 @@
 
 ## Current state
 
-Version 1 is complete: both stories, the ending, and the scaffolding in the best-principles checklist. The game is a static page with no runtime packages and no build step for development.
+Version 1 is complete: both stories, the ending, and the scaffolding in the best-principles checklist. The game is a static page with no runtime packages and no build step for development. Merging to `main` publishes it at https://pranjalparashar1.github.io/ecosim/.
 
 ## Next steps
 
-1. Turn on GitHub Pages (Settings, then Pages, then Source: GitHub Actions), so that merging to `main` publishes the game.
-2. Play both stories on a real phone and confirm the items under “Only a phone can confirm”.
-3. Pick the next story. The plan suggests an oil importer, then foreign investors leaving, then the RBI selling dollars, then India in 1991.
+1. Play both stories on a real phone and confirm the items under “Only a phone can confirm”.
+2. Pick the next story. The plan suggests an oil importer, then foreign investors leaving, then the RBI selling dollars, then India in 1991.
 
 ## Open decisions
 
@@ -22,7 +21,7 @@ None.
 
 ## Working rules
 
-- **Merge authority:** pranjal merges. Assistants open pull requests.
+- **Merge authority:** pranjal has let Claude merge pull requests (22 December 2026). Merge only when CI is green.
 - **Packages:** none at runtime. Playwright is approved for tests and for redrawing icons, and is not listed in `package.json`.
 - Rules go in `src/market.js`, words and numbers in `src/story.js`, movement in `src/flow.js`. None of these touch the page.
 - Results are always worked out by the formulas, never typed in.
