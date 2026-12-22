@@ -1,9 +1,10 @@
-// The shell: holds the game, tells the stage what to play, and shows the news and the buttons.
+// The shell: holds the game, tells the stage what to play, and shows the words and the buttons.
 
-import { CHAPTERS, CHAPTER_ORDER, NORMAL, ROLES } from './days.js';
+import { CHAPTERS, CHAPTER_ORDER, NORMAL } from './days.js';
 import { h, play, reduceMotion, s, toast } from './dom.js';
-import { inr, usd } from './format.js';
-import { COMMITS, moods, newGame, outcome, reduce, restore, today } from './game.js';
+import { inr } from './format.js';
+import { COMMITS, lotCopy, moods, newGame, outcome, playing, reduce, restore, shows, today } from './game.js';
+import { rateFor } from './market.js';
 import { NEWS, POT } from './pictures.js';
 import { trackPresses } from './press.js';
 import { line, traceAll } from './sketch.js';
@@ -38,7 +39,7 @@ function commit(action) {
   }
   const next = reduce(state, action);
   if (next === state) return false;
-  APP.log(`${action.type} ${action.id ?? action.chapter ?? ''} at ${state.chapter} ${state.day + 1}`);
+  APP.log(`${action.type} ${action.choice ?? action.chapter ?? ''} at ${state.chapter} ${state.step} ${state.day + 1}`);
   state = next;
   write(KEYS.game, JSON.stringify(state));
   return true;
@@ -46,6 +47,7 @@ function commit(action) {
 
 /* ---------- The page ---------- */
 
+const root = document.getElementById('app');
 const stage = createStage();
 const potCoin = s('circle', { class: 'pot-coin', cx: 26, cy: 14, r: 5 });
 const pot = s('svg', { class: 'pot', viewBox: '0 0 52 52', 'aria-hidden': 'true' }, potCoin, draw(POT));
@@ -55,20 +57,31 @@ const purse = h('div', { class: 'purse', 'data-part': 'purse' }, pot, savedText,
 const title = h('h1', { class: 'title' });
 const news = h('section', { class: 'news', 'data-part': 'news', 'aria-live': 'polite' });
 const acts = h('section', { class: 'acts', 'data-part': 'actions', 'aria-live': 'polite' });
+const chapterList = h('nav', { class: 'chapters', 'aria-label': 'Chapters' });
+const tagline = h('p', { class: 'tagline' }, 'A little game about the rupee.');
+const home = h('section', { class: 'home', 'data-part': 'home-screen' },
+  h('h1', { class: 'name' }, 'The Dollar Counter'),
+  tagline,
+  chapterList,
+  h('button', { class: 'version', type: 'button', 'data-part': 'version', onclick: versionTapped }, `Version ${VERSION}`));
 
-document.getElementById('app').append(
+/** A drawn house: the way back to the home screen. */
+const houseIcon = { wash: [], ink: [line([5, 14], [14, 6], [23, 14]), line([8, 12], [8, 23], [20, 23], [20, 12]), line([12, 23], [12, 17], [16, 17], [16, 23])] };
+
+root.append(
   stage.svg,
   h('header', { class: 'top' }, purse, title,
-    h('button', { class: 'pages', type: 'button', 'data-part': 'chapters', 'data-press': true, 'aria-label': 'Chapters', onclick: openChapters },
-      s('svg', { viewBox: '0 0 28 28', 'aria-hidden': 'true' }, draw({ wash: [], ink: [line([5, 8], [23, 8]), line([5, 14], [23, 14]), line([5, 20], [23, 20])] })))),
-  news, acts);
+    h('button', { class: 'go-home', type: 'button', 'data-part': 'home', 'data-press': true, 'aria-label': 'Home', onclick: goHome },
+      s('svg', { viewBox: '0 0 28 28', 'aria-hidden': 'true' }, draw(houseIcon)))),
+  news, acts, home);
 
 function fit() {
+  const onHome = root.dataset.view === 'home';
   stage.fit({
     width: innerWidth,
     height: innerHeight,
-    top: news.offsetTop + news.offsetHeight,
-    bottom: acts.offsetTop,
+    top: onHome ? tagline.getBoundingClientRect().bottom : news.offsetTop + news.offsetHeight,
+    bottom: onHome ? chapterList.getBoundingClientRect().top : acts.offsetTop,
   });
 }
 window.addEventListener('resize', fit);
@@ -87,31 +100,34 @@ function drawTop() {
   title.textContent = CHAPTERS[state.chapter].title;
   const endless = state.chapter === 'anyday';
   purse.dataset.shows = endless ? 'tally' : 'pot';
+  purse.style.visibility = state.step === 'intro' ? 'hidden' : '';
   if (endless) drawTally(state.run);
   else savedText.textContent = inr(state.saved);
 }
 
-/* ---------- News and buttons ---------- */
+/* ---------- Buttons ---------- */
 
 const GUARD = 250; // A tap that ended one step must not also start the next.
 let shownAt = 0;
 
-function button(label, { amount, part, onpick }) {
+function button(label, { part, onpick, className = 'choice', ...rest }) {
   return h('button', {
-    class: 'choice', type: 'button', 'data-part': part, 'data-press': true,
+    class: className, type: 'button', 'data-part': part, 'data-press': true, ...rest,
     onclick: () => {
       if (APP.busy || performance.now() - shownAt < GUARD) return;
       navigator.vibrate?.(10);
       onpick().catch(caught);
     },
-  }, h('span', {}, label), amount && h('span', { class: 'amount' }, amount));
+  }, label);
 }
 
 const appear = (el, distance = 10) =>
   play(el, [{ opacity: 0, transform: `translateY(${distance}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.25, 0.6, 0.3, 1)' });
 
-function showNews(art, text) {
-  const slip = h('div', { class: 'slip' }, s('svg', { viewBox: '0 0 80 80', 'aria-hidden': 'true' }, draw(NEWS[art], 21)), h('p', {}, text));
+function showNews(text, art) {
+  const slip = h('div', { class: 'slip' },
+    art && s('svg', { viewBox: '0 0 80 80', 'aria-hidden': 'true' }, draw(NEWS[art], 21)),
+    h('p', {}, text));
   news.replaceChildren(slip);
   return appear(slip, -14);
 }
@@ -120,44 +136,71 @@ function showActs(...content) {
   acts.replaceChildren(...content);
   shownAt = performance.now();
   for (const el of content) appear(el);
+  content.at(-1)?.focus?.({ preventScroll: true });
 }
 
-const clearActs = () => acts.replaceChildren();
+/* ---------- Each step ---------- */
+
+function showBeat() {
+  const { line: words } = CHAPTERS[state.chapter].intro[state.beat];
+  showNews(words);
+  showActs(button('Go on', { part: 'next', onpick: goOn }));
+}
+
+/** Two drawn buttons and the amount between them: how many lots to swap. */
+function lotPicker(day) {
+  let n = day.start;
+  const count = h('span', { class: 'count' });
+  const sum = h('span', { class: 'sum' });
+  const swap = button('', { part: 'swap', onpick: () => choose(n) });
+  const step = ({ by, label, part }) => h('button', {
+    class: 'step', type: 'button', 'data-part': part, 'data-press': true, 'aria-label': label,
+    onclick: () => { n = Math.min(day.lots, Math.max(day.least, n + by)); render(); },
+  }, by < 0 ? '−' : '+');
+  const less = step({ by: -1, label: 'One less', part: 'less' });
+  const more = step({ by: 1, label: 'One more', part: 'more' });
+  function render() {
+    const copy = lotCopy(day, n);
+    count.textContent = copy.count;
+    sum.textContent = copy.sum;
+    swap.textContent = copy.action;
+    less.disabled = n === day.least;
+    more.disabled = n === day.lots;
+  }
+  render();
+  return [h('div', { class: 'picker' }, less, h('output', { class: 'lots', 'data-part': 'lots' }, count, sum), more), swap];
+}
 
 function showChoices(day) {
-  const { options } = day;
-  const amount = day.role === 'importer' ? usd(day.goldPrice) : usd(ROLES.exporter.shirts * ROLES.exporter.price);
-  stage.lead(day.role, { amount: day.kind === 'deal' ? null : amount });
-  showActs(h('div', { class: 'choices' }, options.map((o) =>
-    button(o.label, { amount: o.amount, part: 'choice', onpick: () => choose(o.id) }))));
+  if (day.kind === 'deal') {
+    showActs(h('div', { class: 'choices' }, day.options.map((o) =>
+      button(o.label, { part: 'choice', onpick: () => choose(o.id) }))));
+  } else {
+    showActs(...lotPicker(day));
+  }
 }
 
 function showResult() {
   const { lines } = outcome(state);
-  stage.lead(today(state).role);
-  const next = button('Next day', { part: 'next', onpick: goOn });
-  showActs(h('p', { class: 'said' }, h('span', {}, lines[0]), ' ', h('span', {}, lines[1])), next);
-  next.focus({ preventScroll: true });
+  showActs(h('p', { class: 'said' }, h('span', {}, lines[0]), ' ', h('span', {}, lines[1])),
+    button('Next day', { part: 'next', onpick: goOn }));
 }
 
 function showEnd() {
   const { line: words, next } = CHAPTERS[state.chapter].end;
   stage.evening(true);
-  stage.lead(CHAPTERS[state.chapter].role);
   stage.feel({ importer: 'happy', exporter: 'happy' });
-  showNews('tea', words);
-  const go = button(next, { part: 'next', onpick: goOn });
-  showActs(go);
-  go.focus({ preventScroll: true });
+  showNews(words, 'tea');
+  showActs(button(next, { part: 'next', onpick: goOn }));
   updates.tryApply();
 }
 
-/* ---------- Playing a day ---------- */
+/* ---------- Playing ---------- */
 
 /** Nothing can be tapped while the scene plays. */
 async function scene(run) {
   APP.busy = true;
-  clearActs();
+  acts.replaceChildren();
   try {
     await run();
   } finally {
@@ -165,23 +208,24 @@ async function scene(run) {
   }
 }
 
-async function choose(id) {
+/** The crowds an intro line asks for: nobody until a crowd is introduced. */
+const introCrowd = (names) => ({ wanted: names.includes('wanted') ? NORMAL.wanted : 0, offered: names.includes('offered') ? NORMAL.offered : 0 });
+
+async function choose(choice) {
   const day = today(state);
-  if (!commit({ type: 'choose', id })) return;
+  if (!commit({ type: 'choose', choice })) return;
   await scene(async () => {
-    stage.lead(day.role);
     const changes = async () => {
       if (day.kind === 'time') await stage.night();
       await stage.crowdTo(day.to);
       stage.feel(moods(day.to));
     };
     if (day.kind === 'first') await stage.swap(day.role);
-    else if (id === 'now') {
-      await stage.swap(day.role);
+    else if (day.kind === 'deal') await changes().then(() => stage.swap(day.role));
+    else {
+      if (choice > 0) await stage.swap(day.role);
       await changes();
-    } else {
-      await changes();
-      await stage.swap(day.role);
+      if (choice < day.lots) await stage.swap(day.role);
     }
     const { good, matters } = outcome(state);
     drawTop();
@@ -192,69 +236,112 @@ async function choose(id) {
 }
 
 async function goOn() {
-  if (commit({ type: 'next' })) await openDay();
+  if (commit({ type: state.step === 'intro' ? 'beat' : 'next' })) await stepIn();
 }
 
-/** Brings the scene to the start of the day, then shows its news and its buttons. */
-async function openDay() {
-  if (state.step === 'end') {
+/** Plays the scene into the step the game is now on, then shows its words and buttons. */
+async function stepIn() {
+  drawTop();
+  const role = playing(state);
+  if (state.step === 'intro') {
+    await scene(async () => {
+      const names = shows(state);
+      stage.evening(false);
+      stage.show(names, role);
+      stage.rate(rateFor(NORMAL));
+      await stage.crowdTo(introCrowd(names), { sign: false });
+    });
+    showBeat();
+  } else if (state.step === 'end') {
     await scene(() => stage.night());
+    stage.show(shows(state), role);
     showEnd();
-    return;
+  } else {
+    await scene(async () => {
+      const day = today(state);
+      stage.evening(false);
+      stage.show(shows(state), role);
+      const now = stage.crowd();
+      if (now.wanted !== day.from.wanted || now.offered !== day.from.offered) {
+        await Promise.all([state.day > 0 ? stage.night() : null, stage.crowdTo(day.from, { quick: true })]);
+      }
+      stage.open();
+      stage.feel(moods(day.from));
+      await showNews(day.news, day.art);
+    });
+    showChoices(today(state));
   }
-  await scene(async () => {
-    const day = today(state);
-    drawTop();
-    stage.evening(false);
-    stage.lead(day.role);
-    const now = stage.crowd();
-    if (now.wanted !== day.from.wanted || now.offered !== day.from.offered) {
-      await Promise.all([stage.night(), stage.crowdTo(day.from, { quick: true })]);
-    }
-    stage.open();
-    stage.feel(moods(day.from));
-    await showNews(day.art, day.news);
-  });
-  showChoices(today(state));
   fit();
 }
 
-/** Draws a saved game where it was left, without playing anything. */
+/** Draws the game where it was left, without playing anything. */
 function resume() {
-  const day = state.step === 'end' ? { from: NORMAL, to: NORMAL } : today(state);
   drawTop();
+  stage.show(shows(state), playing(state));
+  stage.evening(false);
+  if (state.step === 'intro') {
+    stage.begin(introCrowd(shows(state)));
+    stage.rate(rateFor(NORMAL));
+    stage.feel(moods(NORMAL));
+    return showBeat();
+  }
+  if (state.step === 'end') {
+    stage.begin(NORMAL);
+    return showEnd();
+  }
+  const day = today(state);
   stage.begin(day.from);
   stage.feel(moods(day.from));
-  if (state.step === 'end') return showEnd();
-  showNews(day.art, day.news);
+  showNews(day.news, day.art);
   if (state.step === 'choose') return showChoices(day);
-  return stage.crowdTo(day.to).then(() => {
-    stage.feel(moods(day.to));
-    showResult();
-  });
+  stage.begin(day.to);
+  stage.feel(moods(day.to));
+  return showResult();
 }
 
-/* ---------- Chapters ---------- */
+/* ---------- Home ---------- */
 
-const dialog = h('dialog', {
-  class: 'sheet', 'data-part': 'chapters-menu', 'aria-label': 'Chapters',
-  onclick: (e) => e.target === dialog && dialog.close(),
-});
-document.body.append(dialog);
+function drawHome() {
+  chapterList.replaceChildren(...CHAPTER_ORDER.map((id, i) => {
+    const here = id === state.chapter;
+    const begun = here && (state.step !== 'intro' || state.beat > 0);
+    const { days } = CHAPTERS[id];
+    let note = '';
+    if (begun && state.step === 'end') note = 'The end';
+    else if (begun && state.step !== 'intro') note = days ? `Day ${state.day + 1} of ${days.length}` : `Day ${state.day + 1}`;
+    else if (begun) note = 'Just begun';
+    else if (state.done.includes(id)) note = 'Played';
+    return button([
+      h('span', { class: 'chapter-number' }, `${i + 1}`),
+      h('span', { class: 'chapter-title' }, CHAPTERS[id].title),
+      note && h('span', { class: 'chapter-note' }, note),
+    ], {
+      part: 'chapter', className: 'choice chapter', 'data-id': id, 'aria-current': here ? 'true' : null,
+      onpick: () => openChapter(id),
+    });
+  }));
+}
 
-function openChapters() {
+function goHome() {
   if (APP.busy) return;
-  dialog.replaceChildren(
-    ...CHAPTER_ORDER.map((id) => h('button', {
-      class: 'choice', type: 'button', 'data-part': 'chapter', 'data-press': true, 'data-id': id,
-      'aria-current': id === state.chapter && 'true',
-      onclick: () => {
-        dialog.close();
-        if (commit({ type: 'chapter', chapter: id })) openDay().catch(caught);
-      },
-    }, CHAPTERS[id].title)),
-    h('button', { class: 'version', type: 'button', 'data-part': 'version', onclick: versionTapped }, `Version ${VERSION}`));
-  dialog.showModal();
+  root.dataset.view = 'home';
+  // The home screen shows the two people the stories are about, and nothing else.
+  stage.feel({ importer: 'happy', exporter: 'happy' });
+  stage.show(['lead', 'other'], 'importer');
+  stage.evening(false);
+  drawHome();
+  shownAt = performance.now();
+  fit();
+  chapterList.querySelector('[aria-current]')?.focus({ preventScroll: true });
+  updates?.tryApply();
+}
+
+/** Picks the chapter up where it was left, or starts it from its first line. */
+async function openChapter(id) {
+  if (id !== state.chapter && !commit({ type: 'chapter', chapter: id })) return;
+  root.dataset.view = 'play';
+  resume();
+  fit();
 }
 
 /* ---------- Keyboard, developer mode ---------- */
@@ -262,7 +349,11 @@ function openChapters() {
 window.addEventListener('keydown', (e) => {
   const arrow = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (e.key === 'Tab' || arrow) document.documentElement.dataset.kbd = '';
-  if (!arrow || dialog.open) return;
+  if (!arrow || root.dataset.view === 'home') return;
+  if (acts.querySelector('.picker')) {
+    acts.querySelector(arrow < 0 ? '[data-part="less"]' : '[data-part="more"]').click();
+    return;
+  }
   const buttons = [...acts.querySelectorAll('button')];
   const i = buttons.indexOf(document.activeElement);
   buttons[i < 0 ? (arrow > 0 ? buttons.length - 1 : 0) : Math.min(buttons.length - 1, Math.max(0, i + arrow))]?.focus();
@@ -278,7 +369,6 @@ function versionTapped() {
   taps = [...taps.filter((t) => now - t < 2000), now];
   if (taps.length < DEV_TAPS) return;
   taps = [];
-  dialog.close();
   const on = read(KEYS.dev) === null;
   write(KEYS.dev, on ? '1' : null);
   toast(on ? 'Developer tools are on' : 'Developer tools are off');
@@ -295,14 +385,14 @@ const startDev = async () => {
 
 trackPresses(document);
 startBreathing(reduceMotion);
-// Every step is saved, so a reload loses nothing once the scene is still and the page is hidden or between chapters.
+// Every step is saved, so a reload loses nothing once the scene is still and the page is hidden,
+// a chapter has ended, or the player is on the home screen.
 const updates = startUpdates({
-  isSafe: () => !APP.busy && (document.hidden || state.step === 'end'),
+  isSafe: () => !APP.busy && (document.hidden || state.step === 'end' || root.dataset.view === 'home'),
   log: (text) => APP.log(text),
 });
 APP.updates = updates;
-resume();
-fit();
+goHome();
 document.fonts.ready.then(fit);
 
 if (document.documentElement.dataset.curtain) {

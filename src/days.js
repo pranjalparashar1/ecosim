@@ -8,8 +8,8 @@ export const NORMAL = { wanted: 100, offered: 100 };
 
 /** News, and the crowd it brings to the counter. */
 export const EVENTS = {
-  goldOrder: { art: 'gold', news: 'A customer wants gold.', crowd: NORMAL },
-  shirtsPaid: { art: 'paid', news: 'America paid you for shirts.', crowd: NORMAL },
+  goldOrder: { art: 'gold', news: 'Diwali soon. Customers want 4 bars.', crowd: NORMAL },
+  shirtsPaid: { art: 'paid', news: 'America paid $4,000 for 4 orders.', crowd: NORMAL },
 
   scare: { art: 'scare', news: 'Scary news. Everyone wants gold.', crowd: { wanted: 150, offered: 100 } },
   calm: { art: 'calm', news: 'The scare is over.', crowd: NORMAL },
@@ -32,19 +32,33 @@ export const EVENTS = {
 };
 
 /** The two people at the counter. */
+/** Each lead trades in 4 lots: Meera buys 4 bars of gold, Kabir sells the dollars from 4 orders. */
 export const ROLES = {
-  importer: { name: 'Meera', goldPrice: 100, sellPrice: 10800 },
-  exporter: { name: 'Kabir', shirts: 100, price: 10, cost: 800 },
+  importer: { name: 'Meera', lots: 4, lot: ['bar', 'bars'], goldPrice: 100, sellPrice: 10800 },
+  exporter: { name: 'Kabir', lots: 4, lot: ['order', 'orders'], shirts: 100, price: 10, cost: 800 },
 };
 
+/* A chapter opens like a picture book: one line at a time, and the scene fills in as it goes.
+   `show` names what is drawn: lead, order (what the lead buys or sells), counter, sign,
+   wanted and offered (the two crowds), and other (the lead from the other chapter). */
+const EVERYTHING = ['lead', 'counter', 'sign', 'wanted', 'offered'];
+
 /* Each day is one of:
-   first: one button, to learn the swap by doing it.
-   time:  swap today, or wait for tomorrow's crowd.
+   first: choose how many lots to swap, to learn the swap by doing it.
+   time:  choose how many lots to swap today. The rest wait for tomorrow's crowd.
    deal:  choose a price or an order. The swap happens at the new rate.
    `after` starts the day from another event's crowd. Without it, a day starts calm. */
 export const CHAPTERS = {
   meera: {
     title: 'Meera’s gold shop', role: 'importer',
+    intro: [
+      { line: 'This is Meera. She makes gold jewellery.', show: ['lead'] },
+      { line: 'Her gold comes from abroad, priced in dollars.', show: ['lead', 'order'] },
+      { line: 'So she buys dollars at the counter.', show: ['lead', 'counter'] },
+      { line: 'The sign says what $1 costs today.', show: ['lead', 'counter', 'sign'] },
+      { line: 'These people want dollars too.', show: ['lead', 'counter', 'sign', 'wanted'] },
+      { line: 'And these people have dollars to sell.', show: EVERYTHING },
+    ],
     days: [
       { kind: 'first', event: 'goldOrder' },
       { kind: 'time', event: 'scare' },
@@ -53,10 +67,17 @@ export const CHAPTERS = {
       { kind: 'time', event: 'goldDear' },
       { kind: 'time', event: 'shirtsLoved' },
     ],
-    end: { line: 'But who stands across the counter?', next: 'Cross over' },
+    end: { line: 'But who stands across the counter?', next: 'Cross over', show: [...EVERYTHING, 'other'] },
   },
   kabir: {
     title: 'Kabir’s shirts', role: 'exporter',
+    intro: [
+      { line: 'This is Kabir. He makes shirts in Tiruppur.', show: ['lead'] },
+      { line: 'Shops in America pay him in dollars.', show: ['lead', 'order'] },
+      { line: 'But cloth and wages cost rupees.', show: ['lead'] },
+      { line: 'So he sells dollars at the counter.', show: ['lead', 'counter', 'sign'] },
+      { line: 'Some people want dollars. Some have them.', show: EVERYTHING },
+    ],
     days: [
       { kind: 'first', event: 'shirtsPaid' },
       { kind: 'time', event: 'scare' },
@@ -84,10 +105,16 @@ export const CHAPTERS = {
       },
       { kind: 'time', event: 'oilFind' },
     ],
-    end: { line: 'One rupee. Two very different days.', next: 'Keep going' },
+    end: { line: 'One rupee. Two very different days.', next: 'Keep going', show: [...EVERYTHING, 'other'] },
   },
-  anyday: { title: 'Any day', role: null },
+  anyday: {
+    title: 'Any day', role: null,
+    intro: [{ line: 'Some days you’re Meera, some days Kabir.', show: EVERYTHING }],
+  },
 };
+
+/** What is drawn once the days begin. */
+export const DAY_SHOWS = EVERYTHING;
 
 export const CHAPTER_ORDER = ['meera', 'kabir', 'anyday'];
 

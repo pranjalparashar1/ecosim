@@ -1,9 +1,9 @@
 // The drawn scene: the counter, its sign, the two crowds, Meera and Kabir.
 // The middle 360 by 300 units always fit on screen. Wider screens see more of the town.
 
-import { PERSON } from './days.js';
+import { PERSON, ROLES } from './days.js';
 import { play, s } from './dom.js';
-import { inr } from './format.js';
+import { inr, usd } from './format.js';
 import { rateFor, rupeeMove } from './market.js';
 import {
   BOARD, CLERK, COIN, DESK, DOLLARS, FACE, LEADS, MOON, ORDER, RUPEES, SUN, THOUGHT, TOWN, person,
@@ -153,11 +153,18 @@ export function createStage() {
     return [role, { el, hop, faces }];
   }));
 
-  const thought = Object.fromEntries(Object.keys(SIDES).map((role) => {
-    const amount = s('text', { class: 'thought-amount', x: 0, y: 15, 'text-anchor': 'middle' });
-    const el = at(SIDES[role].thinks, 246, s('g', { class: 'thought' }, draw(THOUGHT, 5), at(-13, -19, draw(ORDER[role], 6), 0.62), amount));
-    return [role, { el, amount }];
-  }));
+  // What each lead trades, and its price in dollars: a bar of gold, or an order of shirts.
+  const lotPrice = { importer: ROLES.importer.goldPrice, exporter: ROLES.exporter.shirts * ROLES.exporter.price };
+  const thought = Object.fromEntries(Object.keys(SIDES).map((role) => [role, at(SIDES[role].thinks, 246,
+    s('g', { class: 'part' }, draw(THOUGHT, 5), at(-13, -19, draw(ORDER[role], 6), 0.62),
+      s('text', { class: 'thought-amount', x: 0, y: 15, 'text-anchor': 'middle' }, usd(lotPrice[role]))))]));
+
+  const parts = {
+    sign: s('g', { class: 'part' }, draw(BOARD), priceBox, word, coin),
+    counter: s('g', { class: 'part' }, at(180, 156, draw(CLERK)), draw(DESK, 9)),
+    wanted: s('g', { class: 'part' }, label(66, 'want dollars'), crowds.importer.rows),
+    offered: s('g', { class: 'part' }, label(294, 'have dollars'), crowds.exporter.rows),
+  };
 
   const notes = {
     rupees: s('g', { class: 'note-flying' }, draw(RUPEES), s('text', { x: 0, y: 6, 'text-anchor': 'middle' }, '₹')),
@@ -167,12 +174,9 @@ export function createStage() {
   const svg = s('svg', { class: 'stage', role: 'img', 'data-part': 'scene' },
     TOWN.map((part, i) => draw(part, 200 + i)),
     sun, moon,
-    draw(BOARD), priceBox, word, coin,
-    label(66, 'want dollars'), label(294, 'have dollars'),
-    at(180, 156, draw(CLERK)), draw(DESK, 9),
-    crowds.importer.rows, crowds.exporter.rows,
+    parts.sign, parts.counter, parts.wanted, parts.offered,
     leads.importer.el, leads.exporter.el,
-    Object.values(thought).map((t) => t.el),
+    Object.values(thought),
     dusk, Object.values(notes));
 
   /* ---------- What the game asks of it ---------- */
@@ -211,7 +215,7 @@ export function createStage() {
     crowd: counts,
 
     /** People walk in or out one by one, and the sign follows each of them. */
-    async crowdTo(crowd, { quick = false } = {}) {
+    async crowdTo(crowd, { quick = false, sign = true } = {}) {
       const target = { importer: crowd.wanted / PERSON, exporter: crowd.offered / PERSON };
       let rate = rateFor(counts());
       const moving = [];
@@ -221,12 +225,12 @@ export function createStage() {
         for (let i = 0; i < Math.abs(change); i++) {
           moving.push((change > 0 ? arrive : leave)(side, i, quick).then(() => {
             rate += effect;
-            if (!quick) setSign(rate, dayBegan);
+            if (sign && !quick) setSign(rate, dayBegan);
           }));
         }
       }
       await Promise.all(moving);
-      if (!quick) setSign(rateFor(crowd), dayBegan);
+      if (sign && !quick) setSign(rateFor(crowd), dayBegan);
     },
 
     /** The sun sets, the moon crosses, and it is tomorrow. */
@@ -256,11 +260,18 @@ export function createStage() {
       await Promise.all([cross(give, hand, counter, 0), cross(get, counter, hand, 520)]);
     },
 
-    lead(role, { amount } = {}) {
-      // The one you play stands in full colour. The other waits, faded, across the counter.
-      for (const [name, { el }] of Object.entries(leads)) el.style.opacity = name === role ? 1 : 0.4;
-      for (const [name, t] of Object.entries(thought)) t.el.style.opacity = amount && name === role ? 1 : 0;
-      if (amount) thought[role].amount.textContent = amount;
+    /** Fades in what `names` lists and fades out the rest. `role` is the lead being played. */
+    show(names, role) {
+      const on = new Set(names);
+      for (const [name, el] of Object.entries(parts)) el.style.opacity = on.has(name) ? 1 : 0;
+      for (const [name, { el }] of Object.entries(leads)) el.style.opacity = on.has(name === role ? 'lead' : 'other') ? 1 : 0;
+      for (const [name, el] of Object.entries(thought)) el.style.opacity = name === role && on.has('order') ? 1 : 0;
+    },
+
+    /** Shows a rate on the sign with nothing to compare it with. */
+    rate(rate) {
+      dayBegan = rate;
+      setSign(rate, rate);
     },
 
     feel(moods) {
