@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Dollar Counter</title>
-<meta name="description" content="A story game about how trade moves the rupee.">
-<meta name="theme-color" content="#e4dff3">
+<meta name="description" content="A little drawn game about what moves the rupee.">
+<meta name="theme-color" content="#f1ece0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dollar Counter">
 <script>
@@ -13,7 +13,7 @@
   window.setTheme = function () {
     var dark = matchMedia('(prefers-color-scheme: dark)').matches;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#140c26' : '#e4dff3';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#26221d' : '#f1ece0';
   };
   setTheme();
   try {
@@ -27,7 +27,7 @@
 </head>
 <body>
 <main id="app"></main>
-<div id="curtain" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="curtain" aria-hidden="true"></div>
 <noscript>This game needs JavaScript to run.</noscript>
 <script type="module" src="src/app.js"></script>
 </body>

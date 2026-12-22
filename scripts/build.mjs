@@ -40,9 +40,12 @@ async function joinModules(entry, seen = new Set()) {
 async function oneFile() {
   const base64 = async (file) => (await readFile(file)).toString('base64');
   let css = await readFile('styles.css', 'utf8');
-  for (const font of ['fonts/anek-latin.woff2', 'fonts/anek-rupee.woff2']) {
-    css = swap(css, `url('${font}')`, `url('data:font/woff2;base64,${await base64(font)}')`, 'styles.css');
+  for (const weight of ['400', '700']) {
+    for (const font of [`fonts/kalam-latin-${weight}.woff2`, `fonts/kalam-rupee-${weight}.woff2`]) {
+      css = swap(css, `url('${font}')`, `url('data:font/woff2;base64,${await base64(font)}')`, 'styles.css');
+    }
   }
+  css = swap(css, "url('icons/paper.png')", `url('data:image/png;base64,${await base64('icons/paper.png')}')`, 'styles.css');
   const js = swap(await joinModules('src/app.js'), STAMP, 'one-file', 'src/version.js');
   let html = await readFile('index.html', 'utf8');
   html = swap(html, '<link rel="manifest" href="manifest.webmanifest">\n', '', 'index.html');

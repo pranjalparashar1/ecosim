@@ -1,6 +1,6 @@
 # The Dollar Counter
 
-A story game about how trade moves the rupee. You live through the same currency market twice, first as a gold importer in Mumbai and then as a shirt exporter in Tiruppur. It takes about 10 minutes and is made for someone preparing for the RBI Grade B exam.
+A little drawn game about what moves the rupee. Each day brings one piece of news, you make one call, and you watch the crowd at the dollar counter walk in or out and the price of $1 change. Play Meera, who imports gold, then Kabir, who exports shirts, then as many days as you like. Made for someone preparing for the RBI Grade B exam, to play for a few minutes before bed.
 
 The numbers in the game are invented and larger than life. The directions are real.
 
@@ -20,8 +20,8 @@ Then open http://localhost:8080.
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Tests the market rules, the story's numbers and words, and the flow |
+| `npm test` | Tests the market rules, every chapter's numbers and words, and saving |
 | `npm run check` | Checks syntax, the offline file list, part names, contrast and versions |
-| `npm run e2e` | Plays both stories in a browser at phone size. Needs `npm install --no-save playwright` first |
+| `npm run e2e` | Plays the game in a browser at phone and laptop size. Needs `npm install --no-save playwright` first |
 
-To add a story, add its numbers, predictions, decisions and screens to `src/story.js`. Start with `PROGRESS.md` for how the project is run.
+To add news, add an event to `src/days.js` with a picture in `src/pictures.js`. Start with `PROGRESS.md` for how the project is run.

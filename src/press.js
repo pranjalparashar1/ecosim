@@ -36,6 +36,6 @@ export function trackPresses(root) {
   root.addEventListener('click', (e) => {
     const target = e.target.closest?.('[data-press]');
     if (!target || target.disabled || reduceMotion()) return;
-    target.animate([{ transform: 'scale(0.97)' }, { transform: 'none' }], { duration: 360, easing: SPRING });
+    target.animate([{ scale: 0.97 }, { scale: 1 }], { duration: 360, easing: SPRING });
   });
 }

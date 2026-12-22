@@ -1,12 +1,12 @@
 {
   "name": "The Dollar Counter",
   "short_name": "Dollar Counter",
-  "description": "A story game about how trade moves the rupee.",
+  "description": "A little drawn game about what moves the rupee.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#e4dff3",
-  "theme_color": "#e4dff3",
+  "background_color": "#f1ece0",
+  "theme_color": "#f1ece0",
   "icons": [
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },

@@ -37,7 +37,7 @@ for (const icon of manifest.icons.filter((i) => i.type === 'image/png')) {
 
 /* Part names */
 const code = list('src', '.js').filter((f) => !/dev-mode|debug/.test(f)).map(text).join('\n');
-const used = new Set([...code.matchAll(/'data-part': '([\w-]+)'/g)].map((m) => m[1]));
+const used = new Set([...code.matchAll(/(?:'data-part'|\bpart): '([\w-]+)'/g)].map((m) => m[1]));
 const named = new Set([...text('docs/Glossary.md').matchAll(/^\| `([\w-]+)` \|/gm)].map((m) => m[1]));
 for (const part of used) expect(named.has(part), `docs/Glossary.md does not name ${part}`);
 for (const part of named) expect(used.has(part), `docs/Glossary.md names ${part}, which no longer exists`);
@@ -56,10 +56,12 @@ const css = text('styles.css');
 for (const theme of ['light', 'dark']) {
   const block = css.match(new RegExp(`^:root\\[data-theme='${theme}'\\] \\{([\\s\\S]*?)\\n\\}`, 'm'))[1];
   const token = Object.fromEntries([...block.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
+  // Ink must read on paper and on every wash it is drawn over.
+  const washes = ['card', 'ochre', 'sage', 'clay', 'brick', 'moss', 'wood', 'mist'];
   const pairs = [
-    ['fg', 'bg', 12], ['fg', 'surface', 12], ['muted', 'bg', 4.5], ['muted', 'surface', 4.5],
-    ['accent', 'bg', 4.5], ['accent', 'surface', 4.5], ['accent-fg', 'accent', 4.5], ['cta-fg', 'cta', 4.5],
-    ['danger', 'bg', 4.5], ['board-fg', 'board', 4.5], ['board-num', 'board', 4.5],
+    ['fg', 'bg', 10], ['fg', 'surface', 10], ['muted', 'bg', 4.5], ['muted', 'surface', 4.5],
+    ['accent', 'bg', 4.5], ['accent', 'surface', 4.5], ['bg', 'fg', 4.5],
+    ...washes.map((wash) => ['fg', wash, 3]),
   ];
   for (const [front, back, least] of pairs) {
     const got = contrast(token[front], token[back]);

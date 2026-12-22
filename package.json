@@ -1,9 +1,9 @@
 {
   "name": "the-dollar-counter",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "A story game about how trade moves the rupee.",
+  "description": "A little drawn game about what moves the rupee.",
   "scripts": {
     "start": "node scripts/serve.mjs",
     "test": "node --test tests/*.test.mjs",

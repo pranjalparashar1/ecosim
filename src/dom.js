@@ -1,18 +1,27 @@
 // Small DOM helpers. Text always goes in as text nodes, never as HTML.
 
-export function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
+const SVG = 'http://www.w3.org/2000/svg';
+
+function fill(el, attrs, children) {
   for (const [name, value] of Object.entries(attrs)) {
     if (value === undefined || value === null || value === false) continue;
     if (name.startsWith('on')) el.addEventListener(name.slice(2), value);
-    else if (name === 'vars') for (const [k, v] of Object.entries(value)) el.style.setProperty(k, v);
     else el.setAttribute(name, value === true ? '' : value);
   }
   el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
   return el;
 }
 
+export const h = (tag, attrs = {}, ...children) => fill(document.createElement(tag), attrs, children);
+export const s = (tag, attrs = {}, ...children) => fill(document.createElementNS(SVG, tag), attrs, children);
+
 export const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Plays an animation and resolves when it ends. With reduced motion it resolves at once. */
+export function play(el, frames, options) {
+  if (reduceMotion()) return Promise.resolve();
+  return el.animate(frames, { fill: 'backwards', ...options }).finished;
+}
 
 let toastTimer;
 /** One calm message at the bottom of the screen. Tapping it runs `onTap`, if given. */
