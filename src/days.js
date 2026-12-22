@@ -32,7 +32,7 @@ export const EVENTS = {
 };
 
 /** The two people at the counter. */
-/** Each lead trades in 4 lots: Meera buys 4 bars of gold, Kabir sells the dollars from 4 orders. */
+/** Each lead trades 4 lots a day: Meera buys the dollars for 4 bars of gold, Kabir sells the dollars from 4 orders. */
 export const ROLES = {
   importer: { name: 'Meera', lots: 4, lot: ['bar', 'bars'], goldPrice: 100, sellPrice: 10800 },
   exporter: { name: 'Kabir', lots: 4, lot: ['order', 'orders'], shirts: 100, price: 10, cost: 800 },
@@ -44,8 +44,8 @@ export const ROLES = {
 const EVERYTHING = ['lead', 'counter', 'sign', 'wanted', 'offered'];
 
 /* Each day is one of:
-   first: choose how many lots to swap, to learn the swap by doing it.
-   time:  choose how many lots to swap today. The rest wait for tomorrow's crowd.
+   first: a calm day, to learn haggling at the counter by doing it.
+   time:  news. People react to it a few at a time while you haggle, so the price moves turn by turn.
    deal:  choose a price or an order. The swap happens at the new rate.
    `after` starts the day from another event's crowd. Without it, a day starts calm. */
 export const CHAPTERS = {

@@ -159,9 +159,11 @@ export function createStage() {
     s('g', { class: 'part' }, draw(THOUGHT, 5), at(-13, -19, draw(ORDER[role], 6), 0.62),
       s('text', { class: 'thought-amount', x: 0, y: 15, 'text-anchor': 'middle' }, usd(lotPrice[role]))))]));
 
+  const clerk = s('g', { class: 'clerk' }, draw(CLERK));
+
   const parts = {
     sign: s('g', { class: 'part' }, draw(BOARD), priceBox, word, coin),
-    counter: s('g', { class: 'part' }, at(180, 156, draw(CLERK)), draw(DESK, 9)),
+    counter: s('g', { class: 'part' }, at(180, 156, group(clerk)), draw(DESK, 9)),
     wanted: s('g', { class: 'part' }, label(66, 'want dollars'), crowds.importer.rows),
     offered: s('g', { class: 'part' }, label(294, 'have dollars'), crowds.exporter.rows),
   };
@@ -179,6 +181,11 @@ export function createStage() {
     Object.values(thought),
     dusk, Object.values(notes));
 
+  const notesFor = (role) => (role === 'importer' ? { give: notes.rupees, get: notes.dollars } : { give: notes.dollars, get: notes.rupees });
+  const cross = (el, from, to) => play(el,
+    [{ transform: from, opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.8 }, { transform: to, opacity: 0 }],
+    { duration: 700, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+
   /* ---------- What the game asks of it ---------- */
 
   const counts = () => ({ wanted: crowds.importer.people.length * PERSON, offered: crowds.exporter.people.length * PERSON });
@@ -195,21 +202,21 @@ export function createStage() {
       svg.setAttribute('viewBox', [CORE.width / 2 - width / scale / 2, CORE.height - foot / scale, width / scale, height / scale].join(' '));
     },
 
-    /** Starts a day: this crowd, at this rate, with nothing yet to compare it with. */
-    begin(crowd) {
+    /** Draws this crowd at once. `was` is the rate the day began at, if not the rate now. */
+    begin(crowd, was) {
       while (crowds.importer.people.length < crowd.wanted / PERSON) addPerson('importer');
       while (crowds.exporter.people.length < crowd.offered / PERSON) addPerson('exporter');
       for (const side of Object.keys(crowds)) {
         const want = (side === 'importer' ? crowd.wanted : crowd.offered) / PERSON;
         while (crowds[side].people.length > want) crowds[side].people.pop().el.remove();
       }
-      this.open();
+      this.open(was);
     },
 
-    /** Takes the rate now on the sign as the one the day starts with. */
-    open() {
-      dayBegan = rateFor(counts());
-      setSign(dayBegan, dayBegan);
+    /** Puts the rate now on the sign, beside the rate the day began at (by default, this one). */
+    open(was = rateFor(counts())) {
+      dayBegan = was;
+      setSign(rateFor(counts()), was);
     },
 
     crowd: counts,
@@ -249,15 +256,25 @@ export function createStage() {
       dusk.style.opacity = on ? 0.22 : 0;
     },
 
-    /** Your notes cross the counter, and the others come back. */
+    /** Your money goes over the counter with your offer. */
+    send(role) {
+      return cross(notesFor(role).give, put(SIDES[role].stands, 236), put(180, 156));
+    },
+
+    /** Taken: the other money comes back to you. Turned down: your own money comes back, and the clerk shakes their head. */
+    answer(role, taken) {
+      const { give, get } = notesFor(role);
+      if (taken) return cross(get, put(180, 156), put(SIDES[role].stands, 236));
+      return Promise.all([
+        cross(give, put(180, 156), put(SIDES[role].stands, 236)),
+        play(clerk, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-7deg)' }, { transform: 'rotate(7deg)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(0deg)' }], { duration: 700, easing: 'ease-in-out' }),
+      ]);
+    },
+
+    /** A deal made without haggling: your money goes over and the other comes back. */
     async swap(role) {
-      const [give, get] = role === 'importer' ? [notes.rupees, notes.dollars] : [notes.dollars, notes.rupees];
-      const hand = put(SIDES[role].stands, 236);
-      const counter = put(180, 156);
-      const cross = (el, from, to, delay) => play(el,
-        [{ transform: from, opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.8 }, { transform: to, opacity: 0 }],
-        { duration: 760, delay, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
-      await Promise.all([cross(give, hand, counter, 0), cross(get, counter, hand, 520)]);
+      await this.send(role);
+      await this.answer(role, true);
     },
 
     /** Fades in what `names` lists and fades out the rest. `role` is the lead being played. */

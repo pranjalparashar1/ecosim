@@ -3,7 +3,9 @@
 import { CHAPTERS, CHAPTER_ORDER, NORMAL } from './days.js';
 import { h, play, reduceMotion, s, toast } from './dom.js';
 import { inr } from './format.js';
-import { COMMITS, lotCopy, moods, newGame, outcome, playing, reduce, restore, shows, today } from './game.js';
+import {
+  COMMITS, HIGHEST, LOWEST, clerkSays, crowdAt, moods, newGame, offerCopy, outcome, playing, reduce, restore, shows, today,
+} from './game.js';
 import { rateFor } from './market.js';
 import { NEWS, POT } from './pictures.js';
 import { trackPresses } from './press.js';
@@ -147,28 +149,32 @@ function showBeat() {
   showActs(button('Go on', { part: 'next', onpick: goOn }));
 }
 
-/** Two drawn buttons and the amount between them: how many lots to swap. */
-function lotPicker(day) {
-  let n = day.start;
-  const count = h('span', { class: 'count' });
+/** The clerk's words, then − and + either side of your price, and the button that offers it. */
+function haggler(day) {
+  let price = day.start;
+  const each = h('span', { class: 'count' });
   const sum = h('span', { class: 'sum' });
-  const swap = button('', { part: 'swap', onpick: () => choose(n) });
+  const go = button('', { part: 'offer', onpick: () => offer(price) });
   const step = ({ by, label, part }) => h('button', {
     class: 'step', type: 'button', 'data-part': part, 'data-press': true, 'aria-label': label,
-    onclick: () => { n = Math.min(day.lots, Math.max(day.least, n + by)); render(); },
+    onclick: () => { price = Math.min(HIGHEST, Math.max(LOWEST, price + by)); render(); },
   }, by < 0 ? '−' : '+');
-  const less = step({ by: -1, label: 'One less', part: 'less' });
-  const more = step({ by: 1, label: 'One more', part: 'more' });
+  const less = step({ by: -1, label: 'One rupee less', part: 'less' });
+  const more = step({ by: 1, label: 'One rupee more', part: 'more' });
   function render() {
-    const copy = lotCopy(day, n);
-    count.textContent = copy.count;
+    const copy = offerCopy(day, price);
+    each.textContent = copy.price;
     sum.textContent = copy.sum;
-    swap.textContent = copy.action;
-    less.disabled = n === day.least;
-    more.disabled = n === day.lots;
+    go.textContent = copy.action;
+    less.disabled = price === LOWEST;
+    more.disabled = price === HIGHEST;
   }
   render();
-  return [h('div', { class: 'picker' }, less, h('output', { class: 'lots', 'data-part': 'lots' }, count, sum), more), swap];
+  return [
+    h('p', { class: 'clerk-says', 'data-part': 'clerk' }, clerkSays(day)),
+    h('div', { class: 'picker' }, less, h('output', { class: 'lots', 'data-part': 'price' }, each, sum), more),
+    go,
+  ];
 }
 
 function showChoices(day) {
@@ -176,7 +182,7 @@ function showChoices(day) {
     showActs(h('div', { class: 'choices' }, day.options.map((o) =>
       button(o.label, { part: 'choice', onpick: () => choose(o.id) }))));
   } else {
-    showActs(...lotPicker(day));
+    showActs(...haggler(day));
   }
 }
 
@@ -211,26 +217,40 @@ async function scene(run) {
 /** The crowds an intro line asks for: nobody until a crowd is introduced. */
 const introCrowd = (names) => ({ wanted: names.includes('wanted') ? NORMAL.wanted : 0, offered: names.includes('offered') ? NORMAL.offered : 0 });
 
-async function choose(choice) {
+/** The pot fills and a good call earns a hop. */
+function takings(day) {
+  const { good, matters } = outcome(state);
+  drawTop();
+  if (good && matters) stage.cheer(day.role);
+  play(potCoin, [{ transform: 'translateY(-14px)', opacity: 0 }, { transform: 'translateY(-10px)', opacity: 1, offset: 0.3 }, { transform: 'translateY(6px)', opacity: 1 }], { duration: 620, easing: 'ease-in' });
+}
+
+/** One turn: your money goes over, people react to the news, and the clerk answers. */
+async function offer(price) {
   const day = today(state);
-  if (!commit({ type: 'choose', choice })) return;
+  if (!commit({ type: 'offer', price })) return;
+  const taken = state.step === 'result';
   await scene(async () => {
-    const changes = async () => {
-      if (day.kind === 'time') await stage.night();
-      await stage.crowdTo(day.to);
-      stage.feel(moods(day.to));
-    };
-    if (day.kind === 'first') await stage.swap(day.role);
-    else if (day.kind === 'deal') await changes().then(() => stage.swap(day.role));
-    else {
-      if (choice > 0) await stage.swap(day.role);
-      await changes();
-      if (choice < day.lots) await stage.swap(day.role);
-    }
-    const { good, matters } = outcome(state);
-    drawTop();
-    if (good && matters) stage.cheer(day.role);
-    play(potCoin, [{ transform: 'translateY(-14px)', opacity: 0 }, { transform: 'translateY(-10px)', opacity: 1, offset: 0.3 }, { transform: 'translateY(6px)', opacity: 1 }], { duration: 620, easing: 'ease-in' });
+    await stage.send(day.role);
+    const crowd = crowdAt(day, day.turn + 1);
+    await stage.crowdTo(crowd);
+    stage.feel(moods(crowd));
+    await stage.answer(day.role, taken);
+    if (taken) takings(day);
+  });
+  if (taken) showResult();
+  else showChoices(today(state));
+}
+
+/** A deal day: the buyer's offer is taken or not, then the news plays out. */
+async function choose(id) {
+  const day = today(state);
+  if (!commit({ type: 'choose', choice: id })) return;
+  await scene(async () => {
+    await stage.crowdTo(day.to);
+    stage.feel(moods(day.to));
+    await stage.swap(day.role);
+    takings(day);
   });
   showResult();
 }
@@ -290,13 +310,12 @@ function resume() {
     return showEnd();
   }
   const day = today(state);
-  stage.begin(day.from);
-  stage.feel(moods(day.from));
+  const was = rateFor(day.from);
+  const now = day.kind === 'deal' ? (state.step === 'result' ? day.to : day.from) : crowdAt(day, day.turn);
+  stage.begin(now, was);
+  stage.feel(moods(now));
   showNews(day.news, day.art);
-  if (state.step === 'choose') return showChoices(day);
-  stage.begin(day.to);
-  stage.feel(moods(day.to));
-  return showResult();
+  return state.step === 'choose' ? showChoices(day) : showResult();
 }
 
 /* ---------- Home ---------- */

@@ -40,7 +40,7 @@ Ink reads at least 3:1 on every wash and text at least 4.5:1 on paper, checked b
 2. The sign always reads “$1 = ₹95” with the rupee’s direction in words under it.
 3. Never “wrong”, “incorrect” or “failed”. A worse call reads as what it cost: “Waiting cost you ₹500.”
 4. Sentence case, Indian number format for rupees.
-5. A button says what happens: “Buy 2 today, 2 tomorrow”, “Go on”, “Next day”.
+5. A button says what happens: “Offer ₹92”, “Go on”, “Next day”.
 
 ## Motion
 
@@ -49,10 +49,11 @@ Only transform and opacity are animated.
 | Moment | What moves | Time |
 | --- | --- | --- |
 | News arrives | The slip drops in and fades up | 420 ms |
-| A night passes | Sun sets, moon crosses, a dusk veil | 1.9 s |
+| A night passes (between days) | Sun sets, moon crosses, a dusk veil | 1.9 s |
 | Someone joins or leaves | Walks in from the side with a bob | 1 s each, 340 ms apart |
 | The sign changes | The price pops once | 320 ms |
-| A swap | Your notes cross to the clerk and the others come back | 760 ms each |
+| An offer | Your money crosses to the clerk, then comes back (turned down) or the other money comes back (taken) | 700 ms each |
+| Turned down | The clerk shakes their head | 700 ms |
 | A good call | The lead hops twice | 920 ms |
 | Something new in the scene | Fades in | 600 ms |
 | Pressing | Scale to 0.97, springs back on release | 360 ms |
@@ -69,4 +70,4 @@ A chapter opens like a picture book: one line at a time, each line bringing one 
 
 ## The trade
 
-Each trade is chosen with − and + either side of the amount, which shows the lots, the dollars, today’s rate and what they come to: “$200 × ₹90 = ₹18,000”. The button under it says what will happen: “Buy 2 today, 2 tomorrow”.
+Each trade is a haggle, one turn at a time. The clerk speaks first (“What will you pay for a dollar?”). You set your price with − and + either side of it, which shows what your dollars come to: “$400 × ₹92 = ₹36,800”. The button says what you do: “Offer ₹92”, or “Ask ₹92” when selling. Then your money goes over the counter, people walk in or out as the news spreads (two a turn) with the sign ticking after each one, and the clerk either takes it or shakes their head: “Too low. Others pay ₹94.”

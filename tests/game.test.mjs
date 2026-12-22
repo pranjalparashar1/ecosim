@@ -2,21 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAPTERS, CHAPTER_ORDER, DECK, EVENTS, NORMAL, PERSON } from '../src/days.js';
-import { lotCopy, moods, newGame, outcome, playing, reason, reduce, restore, shows, today } from '../src/game.js';
+import { clerkSays, crowdAt, moods, newGame, offerCopy, outcome, playing, rateAt, reason, reduce, restore, shows, today } from '../src/game.js';
 import { NEWS } from '../src/pictures.js';
 
 const words = (text) => text.trim().split(/\s+/).length;
 const MOST = 8;
-
-/** The choices a day offers: every number of lots, or every deal. */
-const choices = (day) => (day.kind === 'deal'
-  ? day.options.map((o) => o.id)
-  : Array.from({ length: day.lots - day.least + 1 }, (_, i) => day.least + i));
-
-/** The choice that makes the most money. */
-const best = (day) => (day.kind === 'deal'
-  ? day.options.reduce((a, b) => (b.profit > a.profit ? b : a)).id
-  : day.each.now >= day.each.later ? day.lots : day.least);
 
 const pastIntro = (state) => {
   let s = state;
@@ -26,12 +16,34 @@ const pastIntro = (state) => {
 
 const start = (chapter) => pastIntro(reduce(newGame(1), { type: 'chapter', chapter }));
 
-/** Plays `days` days of a chapter, choosing with `pick(day, i)`, and returns every state seen. */
-function playThrough(chapter, pick = (day) => choices(day)[0], days = CHAPTERS[chapter].days?.length ?? 40) {
+/** Haggling styles: each names a price for a turn. */
+const STYLES = {
+  // Holds out for the best price of the day.
+  patient: (day) => day.best,
+  // Opens low and creeps up by ₹1 a turn (down, when selling).
+  creeping: (day) => (day.role === 'importer' ? day.start + (day.turn > 0 ? 1 : 0) : day.start - (day.turn > 0 ? 1 : 0)),
+  // Pays well over the sign at once.
+  eager: (day) => day.shown + (day.role === 'importer' ? 4 : -4),
+};
+
+/** Plays the day out: haggles in `style` until a deal, or takes deal number `k`. */
+function playDay(state, style = 'creeping', k = 0) {
+  let s = state;
+  const day = today(s);
+  if (day.kind === 'deal') return reduce(s, { type: 'choose', choice: day.options[k % day.options.length].id });
+  for (let turn = 0; s.step === 'choose'; turn++) {
+    assert.ok(turn < 30, 'a haggle ends');
+    s = reduce(s, { type: 'offer', price: STYLES[style](today(s)) });
+  }
+  return s;
+}
+
+/** Plays `days` days of a chapter and returns the state after every deal. */
+function playThrough(chapter, style = 'creeping', days = CHAPTERS[chapter].days?.length ?? 40, k = 0) {
   let state = start(chapter);
   const seen = [];
   for (let i = 0; i < days; i++) {
-    state = reduce(state, { type: 'choose', choice: pick(today(state), i) });
+    state = playDay(state, style, k);
     seen.push(state);
     state = reduce(state, { type: 'next' });
   }
@@ -40,7 +52,7 @@ function playThrough(chapter, pick = (day) => choices(day)[0], days = CHAPTERS[c
 
 test('the game opens on Meera’s first line, with nothing on the scene but her', () => {
   const game = newGame(42);
-  assert.deepEqual({ ...game, seed: 0 }, { chapter: 'meera', step: 'intro', beat: 0, day: 0, choice: null, saved: 0, run: 0, done: [], seed: 0 });
+  assert.deepEqual({ ...game, seed: 0 }, { chapter: 'meera', step: 'intro', beat: 0, day: 0, offers: [], choice: null, saved: 0, run: 0, done: [], seed: 0 });
   assert.deepEqual(shows(game), ['lead']);
   assert.equal(playing(game), 'importer');
 });
@@ -61,39 +73,68 @@ test('each intro adds to the scene one piece at a time, then the days begin', ()
   assert.deepEqual(meera, [...meera].sort((a, b) => a - b), 'Meera’s scene only ever fills in');
 });
 
-test('the first trade lets you choose how many bars, at the rate on the sign', () => {
-  const day = today(start('meera'));
-  assert.equal(day.kind, 'first');
-  assert.deepEqual([day.least, day.start, day.lots, day.rate], [1, 4, 4, 90]);
-  assert.deepEqual(lotCopy(day, 4), { count: '4 bars', sum: '$400 × ₹90 = ₹36,000', action: 'Buy 4 bars' });
-  assert.deepEqual(lotCopy(day, 1), { count: '1 bar', sum: '$100 × ₹90 = ₹9,000', action: 'Buy 1 bar' });
-  const state = reduce(start('meera'), { type: 'choose', choice: 3 });
-  assert.equal(state.saved, 5400);
-  assert.deepEqual(outcome(state).lines, ['3 bars sold for ₹32,400.', 'You keep ₹5,400.']);
+test('the first trade is a haggle: open low, hear the going price, meet it', () => {
+  let state = start('meera');
+  let day = today(state);
+  assert.deepEqual([day.kind, day.turn, day.shown, day.start, day.best, day.dollars], ['first', 0, 90, 88, 90, 400]);
+  assert.equal(clerkSays(day), '“What will you pay for a dollar?”');
+  assert.deepEqual(offerCopy(day, 88), { price: '₹88 a dollar', sum: '$400 × ₹88 = ₹35,200', action: 'Offer ₹88' });
+  state = reduce(state, { type: 'offer', price: 88 });
+  day = today(state);
+  assert.deepEqual([state.step, day.turn, day.start], ['choose', 1, 88]);
+  assert.equal(clerkSays(day), '“Too low. Others pay ₹90.”');
+  state = reduce(state, { type: 'offer', price: 90 });
+  assert.deepEqual([state.step, state.choice, state.saved], ['result', 90, 7200]);
+  assert.deepEqual(outcome(state).lines, ['4 bars sold for ₹43,200.', 'You keep ₹7,200.']);
 });
 
-test('a scare: every bar Meera buys today saves ₹500, every one she waits on costs it', () => {
-  const scare = reduce(reduce(start('meera'), { type: 'choose', choice: 4 }), { type: 'next' });
+test('paying over the odds still buys, but costs', () => {
+  const state = reduce(start('meera'), { type: 'offer', price: 93 });
+  assert.equal(state.saved, 6000);
+  assert.deepEqual(outcome(state).lines, ['Deal at ₹93. ₹90 was possible.', 'You keep ₹6,000.']);
+});
+
+test('in a scare the price climbs while you haggle, two people a turn', () => {
+  const scare = reduce(reduce(start('meera'), { type: 'offer', price: 90 }), { type: 'next' });
   const day = today(scare);
-  assert.deepEqual([day.least, day.start, day.lots], [0, 2, 4]);
-  assert.deepEqual(day.each, { now: 1800, later: 1300 });
-  assert.equal(lotCopy(day, 2).action, 'Buy 2 today, 2 tomorrow');
-  assert.equal(lotCopy(day, 4).action, 'Buy all 4 today');
-  assert.equal(lotCopy(day, 0).action, 'Wait, buy all tomorrow');
-  const after = (n) => outcome(reduce(scare, { type: 'choose', choice: n }));
-  assert.deepEqual(after(0).lines, ['5 more people want dollars.', 'Waiting cost you ₹2,000.']);
-  assert.deepEqual(after(3).lines, ['5 more people want dollars.', 'Buying 3 today saved ₹1,500.']);
-  assert.deepEqual([after(0).lean, after(2).lean, after(3).lean], ['wrong', 'even', 'right']);
-  assert.equal(after(1).profit, 1800 + 3 * 1300);
+  assert.deepEqual([0, 1, 2, 3].map((t) => rateAt(day, t)), [92, 94, 95, 95]);
+  assert.deepEqual(crowdAt(day, 1), { wanted: 120, offered: 100 });
+  assert.equal(day.best, 92);
+  const quick = reduce(scare, { type: 'offer', price: 92 });
+  assert.deepEqual(outcome(quick).lines, ['5 more people want dollars.', 'Deal at ₹92, the day’s best price.']);
+  let slow = reduce(scare, { type: 'offer', price: 90 });
+  assert.equal(clerkSays(today(slow)), '“Too low. Others pay ₹92.”');
+  slow = reduce(slow, { type: 'offer', price: 92 });
+  assert.equal(clerkSays(today(slow)), '“Too low. Others pay ₹94.”');
+  slow = reduce(slow, { type: 'offer', price: 95 });
+  assert.deepEqual(outcome(slow).lines, ['5 more people want dollars.', 'Deal at ₹95. ₹92 was possible.']);
+  assert.deepEqual([outcome(quick).good, outcome(slow).good], [true, false]);
 });
 
-test('the same scare pays Kabir for waiting', () => {
-  let state = reduce(start('kabir'), { type: 'choose', choice: 4 });
-  assert.equal(state.saved, 40000);
-  state = reduce(state, { type: 'next' });
-  assert.equal(lotCopy(today(state), 1).action, 'Sell 1 today, 3 tomorrow');
-  assert.deepEqual(outcome(reduce(state, { type: 'choose', choice: 0 })).lines, ['5 more people want dollars.', 'Waiting on 4 earned ₹20,000 extra.']);
-  assert.deepEqual(outcome(reduce(state, { type: 'choose', choice: 4 })).lines[1], 'Waiting would have earned ₹20,000 extra.');
+test('when the scare passes, holding out pays Meera', () => {
+  const meera = start('meera');
+  const calm = { ...meera, day: 2 };
+  const day = today(calm);
+  assert.deepEqual([0, 1, 2].map((t) => rateAt(day, t)), [93, 91, 90]);
+  let state = calm;
+  for (let turn = 0; state.step === 'choose'; turn++) state = reduce(state, { type: 'offer', price: 90 });
+  assert.deepEqual([state.offers.length, state.choice], [3, 90]);
+  assert.equal(outcome(state).lines[1], 'Deal at ₹90, the day’s best price.');
+});
+
+test('Kabir asks; in a scare, asking high and holding pays', () => {
+  const scare = reduce(reduce(start('kabir'), { type: 'offer', price: 90 }), { type: 'next' });
+  const day = today(scare);
+  assert.deepEqual([day.start, day.best, clerkSays(day)], [92, 95, '“What do you want per dollar?”']);
+  assert.equal(offerCopy(day, 95).action, 'Ask ₹95');
+  const quick = reduce(scare, { type: 'offer', price: 92 });
+  assert.deepEqual(outcome(quick).lines[1], 'Deal at ₹92. ₹95 was possible.');
+  let held = scare;
+  for (const price of [96, 95, 95]) held = reduce(held, { type: 'offer', price });
+  assert.deepEqual(held.offers, [96, 95, 95]);
+  assert.equal(held.step, 'result');
+  assert.equal(outcome(held).profit, 4 * (100 * 950 - 80000));
+  assert.equal(clerkSays(today(reduce(scare, { type: 'offer', price: 99 }))), '“Too high. Buyers pay ₹92.”');
 });
 
 test('each story chapter plays to its end, then opens the next', () => {
@@ -125,13 +166,17 @@ test('no line asks more than eight words of the player', () => {
     for (const plan of days ?? []) if (plan.news) lines.push(plan.news);
   }
   for (const id of CHAPTER_ORDER) {
-    for (const k of [0, 1, 2, 3, 4]) {
-      const { seen } = playThrough(id, (day) => choices(day)[k % choices(day).length], CHAPTERS[id].days?.length ?? DECK.length * 2);
-      for (const state of seen) {
-        const day = today(state);
-        lines.push(...outcome(state).lines);
-        if (day.kind === 'deal') lines.push(...day.options.map((o) => o.label));
-        else for (const n of choices(day)) lines.push(...Object.values(lotCopy(day, n)));
+    for (const style of Object.keys(STYLES)) {
+      for (const k of [0, 1]) {
+        for (const state of playThrough(id, style, CHAPTERS[id].days?.length ?? DECK.length * 2, k).seen) {
+          const day = today({ ...state, offers: [] });
+          lines.push(...outcome(state).lines);
+          if (day.kind === 'deal') lines.push(...day.options.map((o) => o.label));
+          else {
+            for (let t = 0; t < state.offers.length; t++) lines.push(clerkSays(today({ ...state, step: 'choose', offers: state.offers.slice(0, t) })));
+            for (const price of [70, 89, 120]) lines.push(...Object.values(offerCopy(day, price)));
+          }
+        }
       }
     }
   }
@@ -176,9 +221,9 @@ test('“Any day” deals every news once a round, never twice in a row, and cou
   for (let i = 0; i < DECK.length * 3; i++) {
     const day = today(state);
     seen.push(day.news);
-    if (day.each.now !== day.each.later) moved += 1;
+    if (day.moves) moved += 1;
     assert.equal(playing(state), day.role);
-    state = reduce(reduce(state, { type: 'choose', choice: best(day) }), { type: 'next' });
+    state = reduce(playDay(state, 'patient'), { type: 'next' });
   }
   for (let round = 0; round < 3; round++) {
     assert.equal(new Set(seen.slice(round * DECK.length, (round + 1) * DECK.length)).size, DECK.length);
@@ -188,37 +233,44 @@ test('“Any day” deals every news once a round, never twice in a row, and cou
   assert.notEqual(state.step, 'end');
 });
 
-test('leaning the worse way starts the tally again; an even split keeps it', () => {
+test('a deal far from the day’s best starts the tally again', () => {
   let state = start('anyday');
-  while (state.run < 2) state = reduce(reduce(state, { type: 'choose', choice: best(today(state)) }), { type: 'next' });
-  while (today(state).each.now === today(state).each.later) state = reduce(reduce(state, { type: 'choose', choice: 2 }), { type: 'next' });
-  assert.equal(reduce(state, { type: 'choose', choice: 2 }).run, 2);
+  while (state.run < 2) state = reduce(playDay(state, 'patient'), { type: 'next' });
+  while (!today(state).moves) state = reduce(playDay(state, 'patient'), { type: 'next' });
   const day = today(state);
-  const worst = day.each.now > day.each.later ? 0 : day.lots;
-  assert.equal(reduce(state, { type: 'choose', choice: worst }).run, 0);
+  const near = playDay(state, 'patient');
+  assert.equal(near.run, 3);
+  const far = reduce(state, { type: 'offer', price: day.best + (day.role === 'importer' ? 3 : -3) });
+  assert.equal(far.step, 'result');
+  assert.equal(far.run, 0);
 });
 
 test('moves that make no sense change nothing', () => {
   const game = newGame(1);
   assert.equal(reduce(game, { type: 'next' }), game);
-  assert.equal(reduce(game, { type: 'choose', choice: 2 }), game);
+  assert.equal(reduce(game, { type: 'offer', price: 90 }), game);
   const ready = pastIntro(game);
   assert.equal(reduce(ready, { type: 'beat' }), ready);
-  for (const bad of [0, 5, 2.5, 'now']) assert.equal(reduce(ready, { type: 'choose', choice: bad }), ready, String(bad));
-  const chosen = reduce(ready, { type: 'choose', choice: 4 });
-  assert.equal(reduce(chosen, { type: 'choose', choice: 4 }), chosen);
+  assert.equal(reduce(ready, { type: 'choose', choice: 'keep' }), ready);
+  for (const bad of [69, 121, 90.5, '90']) assert.equal(reduce(ready, { type: 'offer', price: bad }), ready, String(bad));
+  const dealDay = { ...start('kabir'), day: 2 };
+  assert.equal(reduce(dealDay, { type: 'offer', price: 90 }), dealDay);
+  const done = reduce(ready, { type: 'offer', price: 95 });
+  assert.equal(reduce(done, { type: 'offer', price: 95 }), done);
   assert.throws(() => reduce(game, { type: 'dance' }));
 });
 
 test('a saved game comes back exactly, and a broken one is set aside', () => {
-  const { seen } = playThrough('kabir', (day, i) => choices(day)[i % choices(day).length]);
-  const states = [newGame(3), reduce(newGame(3), { type: 'beat' }), ...seen];
+  const { seen } = playThrough('kabir', 'creeping');
+  const midHaggle = reduce({ ...start('kabir'), day: 1 }, { type: 'offer', price: 99 });
+  const states = [newGame(3), reduce(newGame(3), { type: 'beat' }), midHaggle, ...seen];
   for (const state of states) assert.deepEqual(restore(JSON.stringify(state)), state);
-  const good = seen[2];
+  const good = seen[1];
   for (const broken of [
     'not json', 'null', '[]',
     { ...good, chapter: 'nobody' }, { ...good, day: 99 }, { ...good, day: -1 }, { ...good, step: 'later' },
-    { ...good, choice: 'maybe' }, { ...seen[1], choice: 9 }, { ...good, saved: 'lots' }, { ...good, run: 1.5 },
+    { ...good, choice: 77 }, { ...good, offers: [] }, { ...midHaggle, offers: [80] }, { ...good, offers: ['x'] },
+    { ...good, saved: 'lots' }, { ...good, run: 1.5 }, { ...seen[2], offers: [90] },
     { ...good, chapter: 'anyday', step: 'end' }, { ...good, step: 'intro', beat: 40 }, { ...good, done: ['nowhere'] },
   ]) {
     assert.equal(restore(typeof broken === 'string' ? broken : JSON.stringify(broken)), null, JSON.stringify(broken));
