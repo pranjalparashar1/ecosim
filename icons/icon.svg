@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#2a1657"/>
+  <!-- A teller's window: an arch with the pass-through cut out of its foot. -->
+  <path fill="#ffc83d" fill-rule="evenodd" d="M112 406V252a144 144 0 0 1 288 0v154h-74v-22a70 70 0 0 0-140 0v22Z"/>
+</svg>
