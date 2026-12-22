@@ -71,23 +71,33 @@ async function readIntro(page, name) {
   }
 }
 
-/** Makes today's choice: the fewest lots or the first deal for `first`, the most or the last for `last`. */
+/** Haggles to a deal, or takes a deal. `last` opens generously; `first` opens where the game suggests and creeps by ₹1 a turn. */
 async function choose(page, pick) {
-  await page.waitForSelector('[data-part="swap"], [data-part="choice"]');
+  await page.waitForSelector('[data-part="offer"], [data-part="choice"]');
   await page.waitForTimeout(260);
-  if (await page.locator('[data-part="swap"]').count()) {
-    const button = page.locator(pick === 'first' ? '[data-part="less"]' : '[data-part="more"]');
-    while (await button.isEnabled()) await button.click();
-    await page.click('[data-part="swap"]');
-  } else {
+  if (!(await page.locator('[data-part="offer"]').count())) {
     await page.click(`[data-part="choice"] >> nth=${pick === 'first' ? 0 : -1}`);
+    return;
+  }
+  const toward = /^Ask/.test(await page.textContent('[data-part="offer"]')) ? '[data-part="less"]' : '[data-part="more"]';
+  if (pick === 'last') for (let i = 0; i < 5; i++) await page.click(toward);
+  for (let turn = 0; ; turn++) {
+    assert.ok(turn < 20, 'the haggle ends');
+    await page.click('[data-part="offer"]');
+    await page.waitForFunction(() => !window.APP.busy);
+    await page.waitForSelector('[data-part="offer"], [data-part="next"]');
+    if (await page.locator('[data-part="next"]').count()) return;
+    assert.match(await page.textContent('[data-part="clerk"]'), /^“Too (low|high)\. (Others|Buyers) pay ₹\d+\.”$/);
+    assert.deepEqual(await page.evaluate(faults), [], `haggling, turn ${turn + 2}`);
+    await page.waitForTimeout(260);
+    await page.click(toward);
   }
 }
 
 /** Plays `days` days and checks every step. */
 async function playDays(page, days, pick, name) {
   for (let i = 0; i < days; i++) {
-    await page.waitForSelector('[data-part="swap"], [data-part="choice"]');
+    await page.waitForSelector('[data-part="offer"], [data-part="choice"]');
     const where = `${name}, day ${i + 1}`;
     assert.deepEqual(await page.evaluate(faults), [], `${where}, choosing`);
     await choose(page, pick);
@@ -150,13 +160,14 @@ async function saving() {
   await page.waitForSelector('[data-part="next"]');
   assert.deepEqual([(await state(page)).chapter, (await state(page)).step], ['kabir', 'intro']);
   await readIntro(page, 'keyboard');
-  await page.waitForSelector('[data-part="swap"]');
+  await page.waitForSelector('[data-part="offer"]');
   await page.waitForTimeout(260);
   await page.keyboard.press('ArrowLeft');
-  assert.match(await page.textContent('[data-part="swap"]'), /Sell 3 orders/);
+  assert.equal(await page.textContent('[data-part="offer"]'), 'Ask ₹91');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('[data-part="next"]');
-  assert.equal((await state(page)).choice, 3);
+  await page.waitForFunction(() => window.APP.state().offers.length === 1 && !window.APP.busy);
+  assert.equal((await state(page)).step, 'choose', 'asking over the going price is turned down');
+  assert.equal(await page.textContent('[data-part="clerk"]'), '“Too high. Buyers pay ₹90.”');
   console.log('✓ saving, home, press and keyboard');
   await page.context().close();
 }
