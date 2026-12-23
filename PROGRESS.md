@@ -2,11 +2,11 @@
 
 ## Current state
 
-Version 2 is a redesign after pranjal played version 1 and found it too wordy, too much like revision notes, and too loud in colour. It is now a little drawn game on paper: each day brings one piece of news and one or two choices, the crowd at the counter walks in or out, and the sign, the rupee coin and the two leads react. It opens on a home screen with three chapters. Each story chapter opens like a picture book: you meet the character first, then the counter, the sign and the two crowds, one line at a time. Each trade is a haggle at the counter, turn by turn: you name a price for your dollars (Meera buys the dollars for 4 bars of gold, Kabir sells the dollars from 4 orders), then people react to the day's news, two at a time, and the sign moves, then the clerk takes your price or answers “Too low. Others pay ₹92.” The exchange rate forms in front of you as you go. Two story chapters (Meera, Kabir) lead into “Any day”, which never ends. Progress is saved after every step. Merging to `main` publishes it at https://pranjalparashar1.github.io/ecosim/.
+Version 3 is a shop you run, after pranjal called 2.2 “a click-to-advance animation”. You start with ₹30,000 and ten days to reach a goal before Diwali. One screen is always open: buy or sell $100 at a time, serve up to three waiting customers, ask them for more if their face allows it, and end the day when you choose. Your own trades move the sign by ₹1 each. News moves it over the following nights, and rumours about tomorrow are right about seven times in ten, so stocking up early or holding out is a bet. The goal can be missed. Meera buys dollars for gold and is paid in rupees; Kabir pays rupees to make shirts and is paid in dollars two days later. “Any day” raises the goal each festival and swaps the two shops, until one is missed. The first try at each story uses fixed news with a few hints; later tries deal new news. Every move is saved. Merging to `main` publishes it at https://pranjalparashar1.github.io/ecosim/.
 
 ## Next steps
 
-1. Hear how pranjal finds the haggling in version 2.2: does seeing the price form turn by turn feel live enough?
+1. Hear how pranjal finds running the shop in version 3: is it a game now, and is the goal too easy or too hard?
 2. Add news to “Any day” as new lessons are wanted: foreign investors leaving, the RBI selling dollars, interest rates.
 
 ## Open decisions
@@ -25,8 +25,9 @@ None.
 - Rules go in `src/market.js`, news and chapters in `src/days.js`, playing the game in `src/game.js`, drawings in `src/pictures.js`. None of these touch the page. `src/stage.js` animates the drawing and `src/app.js` runs the page.
 - Results are always worked out by the formulas, never typed in.
 - At most eight words are asked of the player at a time. The tests check every line.
-- No scores and no “wrong”. A worse call is told as what happened and what it cost.
-- One thing new on screen at a time. A chapter’s intro adds the scene piece by piece, and only the lead being played is drawn during the days.
+- A goal can be missed, but the words stay kind: “Diwali came too soon”, how much more was needed, and “Try again”. Never “wrong”.
+- The player never waits for the drawing. Every tap changes the page at once and the animation catches up.
+- Before a release, play it and count: moves should far outnumber taps that only advance, and careless play should end worse than careful play. `tests/bots.mjs` has players for this.
 - Each release changes one thing, and gets a version and a changelog entry here.
 
 ## Decisions made while building
@@ -36,11 +37,19 @@ None.
 - Meera’s profit is worked out per bar of gold and Kabir’s per order of 100 shirts, so the amounts stay small enough to read at a glance.
 - 2.1: pranjal judged 2.0 right in direction but short on depth (“a vector: the direction is excellent, the magnitude not yet”).
 - 2.2: pranjal asked for a turn-based game where the price is seen forming live, like haggling or an auction, at every layer. Each trade is now a haggle. You speak first, then the crowd moves, then the clerk answers, so on bad news a low offer is overtaken and on good news holding out pays. You pay the price you name, so offering too much costs. A deal within ₹1 of the day's best price counts toward the “Any day” tally. The split between today and tomorrow from 2.1 is gone: waiting now happens turn by turn inside the haggle. Kabir's deals with his buyers stay as two offers to pick from.
+- 3.0: the haggle over each price is gone, because it was one right answer reached by tapping. The price now forms from everyone’s trades, yours included, and the haggling is with customers, whose faces hint at how far they will go.
+- 3.0: goals were set by simulation. On the first news, taking every customer as they come reaches Meera’s goal about 4 times in 10 and Kabir’s about 1 in 10; reading news and faces nearly always does.
+- 3.0: selling pays ₹1 less than the sign, so buying and selling straight back returns every rupee and a slip costs nothing.
+- One shop moving the rate by ₹1 with $100 is larger than life. It is there so the player can feel being part of demand.
 - The site is built from modules, and `npm run build` also writes `the-dollar-counter.html`, the whole game in one file.
 
 ## Changelog
 
 Newest first.
+
+### 3.0.0
+
+23 December 2026. You run the shop: limited cash, a goal by Diwali that can be missed, customers who wait and can be asked for more, rumours to bet on, and a price your own trades move. Nothing blocks a tap any more.
 
 ### 2.2.0
 

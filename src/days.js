@@ -1,125 +1,71 @@
-// What happens in the game, as data. One person in the crowd stands for $10 million,
+// What can happen in the game, as data. One person in the crowd stands for $10 million,
 // so each extra person who wants dollars makes $1 cost ₹1 more.
 // At most eight words are asked of the player at a time. The tests hold every line to that.
 
 export const PERSON = 10; // $ million
+export const NOTE = 100; // dollars bought or sold in one tap
 
-export const NORMAL = { wanted: 100, offered: 100 };
-
-/** News, and the crowd it brings to the counter. */
+/** News, and how many more (or fewer) people it brings to want dollars, or to sell them. */
 export const EVENTS = {
-  goldOrder: { art: 'gold', news: 'Diwali soon. Customers want 4 bars.', crowd: NORMAL },
-  shirtsPaid: { art: 'paid', news: 'America paid $4,000 for 4 orders.', crowd: NORMAL },
-
-  scare: { art: 'scare', news: 'Scary news. Everyone wants gold.', crowd: { wanted: 150, offered: 100 } },
-  calm: { art: 'calm', news: 'The scare is over.', crowd: NORMAL },
-  goldDear: { art: 'goldDear', news: 'Gold gets dearer. Families buy less.', crowd: NORMAL, goldPrice: 110 },
-  oilUp: { art: 'oilUp', news: 'Oil gets dearer. India still needs it.', crowd: { wanted: 140, offered: 100 } },
-  shirtsLoved: { art: 'shirts', news: 'The world loves Indian shirts.', crowd: { wanted: 100, offered: 150 } },
-  tariff: { art: 'tariff', news: 'America adds 20% tax on Indian shirts.', crowd: { wanted: 100, offered: 60 } },
-  oilFind: { art: 'oilFind', news: 'India finds its own oil.', crowd: { wanted: 60, offered: 100 } },
-
-  wedding: { art: 'wedding', news: 'Wedding season. Everyone buys gold.', crowd: { wanted: 140, offered: 100 } },
-  oilDown: { art: 'oilDown', news: 'Oil gets cheaper.', crowd: { wanted: 70, offered: 100 } },
-  noRain: { art: 'noRain', news: 'No rain. India buys wheat abroad.', crowd: { wanted: 130, offered: 100 } },
-  harvest: { art: 'harvest', news: 'Huge harvest. Rice ships abroad.', crowd: { wanted: 100, offered: 130 } },
-  recession: { art: 'emptyCart', news: 'America stops shopping.', crowd: { wanted: 100, offered: 70 } },
-  phoneAbroad: { art: 'phoneAbroad', news: 'Everyone wants the new foreign phone.', crowd: { wanted: 130, offered: 100 } },
-  phoneHome: { art: 'phoneHome', news: 'India now makes its own phones.', crowd: { wanted: 80, offered: 100 } },
-  storm: { art: 'storm', news: 'A storm shuts the export docks.', crowd: { wanted: 100, offered: 60 } },
-  coders: { art: 'coders', news: 'The world hires Indian coders.', crowd: { wanted: 100, offered: 140 } },
-  cricket: { art: 'cricket', news: 'India wins the cricket!', crowd: NORMAL },
+  scare: { art: 'scare', news: 'Scary news. Everyone wants gold.', rumour: 'trouble far away', wanted: 8 },
+  oilUp: { art: 'oilUp', news: 'Oil gets dearer. India still needs it.', rumour: 'dearer oil', wanted: 7 },
+  oilDown: { art: 'oilDown', news: 'Oil gets cheaper.', rumour: 'cheaper oil', wanted: -5 },
+  oilFind: { art: 'oilFind', news: 'India finds its own oil.', rumour: 'oil under our feet', wanted: -5 },
+  wedding: { art: 'wedding', news: 'Wedding season. Everyone buys gold.', rumour: 'many weddings', wanted: 6 },
+  noRain: { art: 'noRain', news: 'No rain. India buys wheat abroad.', rumour: 'a dry month', wanted: 5 },
+  phoneAbroad: { art: 'phoneAbroad', news: 'Everyone wants the new foreign phone.', rumour: 'a new foreign phone', wanted: 5 },
+  phoneHome: { art: 'phoneHome', news: 'India now makes its own phones.', rumour: 'a phone factory here', wanted: -5 },
+  shirtsLoved: { art: 'shirts', news: 'The world loves Indian shirts.', rumour: 'our shirts in fashion', offered: 7 },
+  harvest: { art: 'harvest', news: 'Huge harvest. Rice ships abroad.', rumour: 'a huge harvest', offered: 6 },
+  coders: { art: 'coders', news: 'The world hires Indian coders.', rumour: 'jobs for coders', offered: 7 },
+  tariff: { art: 'tariff', news: 'America taxes Indian shirts.', rumour: 'a new American tax', offered: -5 },
+  recession: { art: 'emptyCart', news: 'America stops shopping.', rumour: 'hard times in America', offered: -5 },
+  storm: { art: 'storm', news: 'A storm shuts the export docks.', rumour: 'a storm at sea', offered: -5 },
+  cricket: { art: 'cricket', news: 'India wins the cricket!', rumour: 'a big cricket win' },
 };
 
-/** The two people at the counter. */
-/** Each lead trades 4 lots a day: Meera buys the dollars for 4 bars of gold, Kabir sells the dollars from 4 orders. */
+/** How much of a piece of news has reached the counter, by days since it broke. */
+export const SPREAD = [0, 0.6, 1, 1, 0.5];
+
+/** How likely tomorrow's rumour is to be about something true. */
+export const RUMOUR_TRUE = 0.7;
+
+/* Meera spends rupees on dollars, and dollars on gold for customers who pay in rupees.
+   Kabir spends rupees making shirts for buyers who pay in dollars two days later. */
 export const ROLES = {
-  importer: { name: 'Meera', lots: 4, lot: ['bar', 'bars'], goldPrice: 100, sellPrice: 10800 },
-  exporter: { name: 'Kabir', lots: 4, lot: ['order', 'orders'], shirts: 100, price: 10, cost: 800 },
+  importer: { name: 'Meera', rupees: 30000, ask: 5 },
+  exporter: { name: 'Kabir', rupees: 30000, ask: 5 },
 };
+export const SHIPPING = 2; // days from making the shirts to the dollars arriving
 
-/* A chapter opens like a picture book: one line at a time, and the scene fills in as it goes.
-   `show` names what is drawn: lead, order (what the lead buys or sells), counter, sign,
-   wanted and offered (the two crowds), and other (the lead from the other chapter). */
-const EVERYTHING = ['lead', 'counter', 'sign', 'wanted', 'offered'];
-
-/* Each day is one of:
-   first: a calm day, to learn haggling at the counter by doing it.
-   time:  news. People react to it a few at a time while you haggle, so the price moves turn by turn.
-   deal:  choose a price or an order. The swap happens at the new rate.
-   `after` starts the day from another event's crowd. Without it, a day starts calm. */
+/* The first try at a story uses this news, so that everyone learns on the same days.
+   Later tries deal new news. `goal` is in rupees. */
 export const CHAPTERS = {
   meera: {
-    title: 'Meera’s gold shop', role: 'importer',
+    title: 'Meera’s gold shop', role: 'importer', days: 10, goal: 45000,
     intro: [
-      { line: 'This is Meera. She makes gold jewellery.', show: ['lead'] },
-      { line: 'Her gold comes from abroad, priced in dollars.', show: ['lead', 'order'] },
-      { line: 'So she buys dollars at the counter.', show: ['lead', 'counter'] },
-      { line: 'The sign says what $1 costs today.', show: ['lead', 'counter', 'sign'] },
-      { line: 'These people want dollars too.', show: ['lead', 'counter', 'sign', 'wanted'] },
-      { line: 'And these people have dollars to sell.', show: EVERYTHING },
+      { line: 'Meera sells gold. It comes from abroad.' },
+      { line: 'She needs ₹45,000 by Diwali for her shop.' },
     ],
-    days: [
-      { kind: 'first', event: 'goldOrder' },
-      { kind: 'time', event: 'scare' },
-      { kind: 'time', event: 'calm', after: 'scare' },
-      { kind: 'time', event: 'oilUp' },
-      { kind: 'time', event: 'goldDear' },
-      { kind: 'time', event: 'shirtsLoved' },
-    ],
-    end: { line: 'But who stands across the counter?', next: 'Cross over', show: [...EVERYTHING, 'other'] },
+    news: [null, 'scare', null, 'oilDown', null, 'shirtsLoved', 'oilUp', null, 'coders', null],
+    rumours: [null, 'coders', 'oilDown', null, 'shirtsLoved', 'oilUp', null, 'coders', null, null],
+    art: 'gold', won: 'Diwali! The shop is hers.', next: 'Meet Kabir', lost: 'Diwali came too soon.',
   },
   kabir: {
-    title: 'Kabir’s shirts', role: 'exporter',
+    title: 'Kabir’s shirts', role: 'exporter', days: 10, goal: 43000,
     intro: [
-      { line: 'This is Kabir. He makes shirts in Tiruppur.', show: ['lead'] },
-      { line: 'Shops in America pay him in dollars.', show: ['lead', 'order'] },
-      { line: 'But cloth and wages cost rupees.', show: ['lead'] },
-      { line: 'So he sells dollars at the counter.', show: ['lead', 'counter', 'sign'] },
-      { line: 'Some people want dollars. Some have them.', show: EVERYTHING },
+      { line: 'Kabir makes shirts. America pays in dollars.' },
+      { line: 'He needs ₹43,000 by Diwali for new machines.' },
     ],
-    days: [
-      { kind: 'first', event: 'shirtsPaid' },
-      { kind: 'time', event: 'scare' },
-      {
-        kind: 'deal', event: 'scare', after: 'scare', art: 'call', news: '“Rupee’s weak. Shirts for $9.50?”',
-        deals: [
-          { id: 'keep', label: 'Keep $10', shirts: 100, price: 10, says: 'Same order, same price.' },
-          { id: 'cut', label: 'Say yes', shirts: 160, price: 9.5, says: 'Cheaper shirts. A bigger order!' },
-        ],
-      },
-      { kind: 'time', event: 'calm', after: 'scare' },
-      {
-        kind: 'deal', event: 'tariff',
-        deals: [
-          { id: 'keep', label: 'Keep $10', shirts: 60, price: 10, says: 'Weak rupee, but only 60 shirts sold.' },
-          { id: 'cut', label: 'Cut to $9', shirts: 100, price: 9, says: 'All 100 sold, for very little.' },
-        ],
-      },
-      {
-        kind: 'deal', event: 'tariff', after: 'tariff', art: 'tea', news: 'A British shop wants 20 for $9.',
-        deals: [
-          { id: 'yes', label: 'Say yes', shirts: 60, price: 10, extra: { shirts: 20, price: 9 }, says: 'A new buyer helps.' },
-          { id: 'no', label: 'No thanks', shirts: 60, price: 10, says: 'Only the American order today.' },
-        ],
-      },
-      { kind: 'time', event: 'oilFind' },
-    ],
-    end: { line: 'One rupee. Two very different days.', next: 'Keep going', show: [...EVERYTHING, 'other'] },
+    news: [null, 'oilUp', null, 'coders', null, 'tariff', null, 'oilFind', 'scare', null],
+    rumours: [null, null, 'coders', 'harvest', 'tariff', null, 'oilFind', null, 'recession', null],
+    art: 'paid', won: 'Diwali! The new machines hum.', next: 'Play any day', lost: 'Diwali came too soon.',
   },
   anyday: {
-    title: 'Any day', role: null,
-    intro: [{ line: 'Some days you’re Meera, some days Kabir.', show: EVERYTHING }],
+    title: 'Any day', days: 8, goal: 38000, raise: 1500,
+    intro: [{ line: 'A new goal every festival. How many?' }],
+    art: 'wedding', won: 'Festival! On to the next one.', next: 'Next festival', lost: 'The festival came too soon.',
   },
 };
 
-/** What is drawn once the days begin. */
-export const DAY_SHOWS = EVERYTHING;
-
 export const CHAPTER_ORDER = ['meera', 'kabir', 'anyday'];
-
-/** News for the days that never run out. */
-export const DECK = [
-  'wedding', 'oilUp', 'oilDown', 'noRain', 'harvest', 'recession', 'phoneAbroad', 'phoneHome',
-  'storm', 'coders', 'cricket', 'goldDear', 'scare', 'shirtsLoved', 'tariff', 'oilFind',
-];

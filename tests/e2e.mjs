@@ -34,12 +34,16 @@ const faults = () => {
   const sign = scene.querySelector('.sign-price');
   if (slip && signShown && meets(box(slip), box(sign))) out.push('the news covers the sign');
   for (const lead of scene.querySelectorAll('.lead')) {
-    if (getComputedStyle(lead).opacity !== '0' && box(lead).bottom > box(acts).top + 12) out.push('a lead stands under the buttons');
+    if (getComputedStyle(lead).opacity !== '0' && meets({ ...box(lead).toJSON(), bottom: box(lead).bottom - 12 }, box(acts))) out.push('a lead stands under the buttons');
   }
   const buttons = [...acts.querySelectorAll('button')];
   buttons.forEach((a, i) => buttons.slice(i + 1).forEach((b) => meets(box(a), box(b)) && out.push('two buttons overlap')));
-  const said = acts.querySelector('.said');
-  if (said && buttons.some((b) => meets(box(b), box(said)))) out.push('what happened runs into the button');
+  for (const el of document.querySelectorAll('.card *, .trades *, .purse *, .slip *, .said *')) {
+    if (el.closest('svg') || !visible(el)) continue;
+    const b = box(el);
+    const around = box(el.closest('.card, .trades .choice, .purse, .slip, .said'));
+    if (b.left < around.left - 1 || b.right > around.right + 1 || b.top < around.top - 1 || b.bottom > around.bottom + 1) out.push(`“${el.textContent}” spills out`);
+  }
   return out;
 };
 
@@ -54,73 +58,57 @@ async function newPage(options) {
 const state = (page) => page.evaluate(() => window.APP.state());
 const news = (page) => page.textContent('[data-part="news"]');
 
-/** Taps a button once the scene is still. Taps straight after a change are swallowed on purpose. */
+/** Taps a button. One that ends a day or a step ignores a tap that comes straight after the last. */
 async function tap(page, selector) {
-  await page.waitForFunction(() => !window.APP.busy);
-  await page.waitForTimeout(260);
+  await page.waitForTimeout(310);
   await page.click(selector);
 }
 
 /** Reads an intro to its end, checking each line. */
 async function readIntro(page, name) {
   for (let beat = 0; (await state(page)).step === 'intro'; beat++) {
-    await page.waitForSelector('[data-part="next"]');
     assert.deepEqual(await page.evaluate(faults), [], `${name}, intro line ${beat + 1}`);
     await tap(page, '[data-part="next"]');
-    await page.waitForFunction(() => !window.APP.busy);
   }
 }
 
-/** Haggles to a deal, or takes a deal. `last` opens generously; `first` opens where the game suggests and creeps by ₹1 a turn. */
-async function choose(page, pick) {
-  await page.waitForSelector('[data-part="offer"], [data-part="choice"]');
-  await page.waitForTimeout(260);
-  if (!(await page.locator('[data-part="offer"]').count())) {
-    await page.click(`[data-part="choice"] >> nth=${pick === 'first' ? 0 : -1}`);
-    return;
-  }
-  const toward = /^Ask/.test(await page.textContent('[data-part="offer"]')) ? '[data-part="less"]' : '[data-part="more"]';
-  if (pick === 'last') for (let i = 0; i < 5; i++) await page.click(toward);
-  for (let turn = 0; ; turn++) {
-    assert.ok(turn < 20, 'the haggle ends');
-    await page.click('[data-part="offer"]');
-    await page.waitForFunction(() => !window.APP.busy);
-    await page.waitForSelector('[data-part="offer"], [data-part="next"]');
-    if (await page.locator('[data-part="next"]').count()) return;
-    assert.match(await page.textContent('[data-part="clerk"]'), /^“Too (low|high)\. (Others|Buyers) pay ₹\d+\.”$/);
-    assert.deepEqual(await page.evaluate(faults), [], `haggling, turn ${turn + 2}`);
-    await page.waitForTimeout(260);
-    await page.click(toward);
-  }
-}
-
-/** Plays `days` days and checks every step. */
-async function playDays(page, days, pick, name) {
-  for (let i = 0; i < days; i++) {
-    await page.waitForSelector('[data-part="offer"], [data-part="choice"]');
-    const where = `${name}, day ${i + 1}`;
-    assert.deepEqual(await page.evaluate(faults), [], `${where}, choosing`);
-    await choose(page, pick);
-    await page.waitForSelector('[data-part="next"]');
-    assert.equal((await state(page)).step, 'result');
-    assert.ok((await page.textContent('.said')).length > 0, `${where} says what happened`);
-    assert.deepEqual(await page.evaluate(faults), [], `${where}, after`);
-    await tap(page, '[data-part="next"]');
+/** Plays `days` days, checking the screen after each kind of move. `greedy` keeps asking for more. */
+async function playDays(page, days, name, { greedy = false } = {}) {
+  for (let i = 0; i < days && (await state(page)).step === 'play'; i++) {
+    const check = async (when) => assert.deepEqual(await page.evaluate(faults), [], `${name}, day ${(await state(page)).day + 1}, ${when}`);
+    await check('morning');
+    const ask = page.locator('[data-part="ask"]:visible');
+    if (greedy && await ask.count()) {
+      await ask.first().click();
+      await check('after asking for more');
+    }
+    const { chapter: id, round } = await state(page);
+    const buys = id === 'meera' || (id === 'anyday' && round % 2 === 0);
+    const [get, spend] = buys ? ['buy', 'sell'] : ['sell', 'buy'];
+    for (let n = 0; n < 2; n++) if (await page.isEnabled(`[data-part="${get}"]`)) await page.click(`[data-part="${get}"]`);
+    await check('after trading');
+    const ready = page.locator('[data-part="customer"]:not(.is-short)');
+    while (await ready.count()) await ready.first().click();
+    await check('after serving');
+    if (i === 2 && await page.isEnabled(`[data-part="${spend}"]`)) await page.click(`[data-part="${spend}"]`);
+    await tap(page, '[data-part="sleep"]');
   }
 }
 
-async function chapter({ name, size, scheme, id, pick, days }) {
+async function chapter({ name, size, scheme, id, greedy }) {
   const page = await newPage({ viewport: size, colorScheme: scheme, hasTouch: true });
   await page.goto(url);
   assert.deepEqual(await page.evaluate(faults), [], `${name}, home`);
   await tap(page, `[data-part="chapter"][data-id="${id}"]`);
   await readIntro(page, name);
-  await playDays(page, days, pick, name);
-  if (id !== 'anyday') {
-    await page.waitForFunction(() => window.APP.state().step === 'end');
-    assert.deepEqual(await page.evaluate(faults), [], `${name}, the end`);
-  }
-  console.log(`✓ ${name}: ${days} days`);
+  await playDays(page, 12, name, { greedy });
+  assert.equal((await state(page)).step, 'end');
+  assert.deepEqual(await page.evaluate(faults), [], `${name}, the end`);
+  assert.match(await page.textContent('.said'), /^You ended with ₹[\d,]+\./);
+  await tap(page, '[data-part="next"]');
+  assert.ok(['play', 'intro'].includes((await state(page)).step), `${name}, goes on after the end`);
+  assert.deepEqual(await page.evaluate(faults), [], `${name}, after the end`);
+  console.log(`✓ ${name}`);
   await page.context().close();
 }
 
@@ -129,46 +117,67 @@ async function saving() {
   await page.goto(url);
   await tap(page, '[data-part="chapter"][data-id="meera"]');
   await readIntro(page, 'saving');
-  await playDays(page, 2, 'last', 'saving');
-  await choose(page, 'first');
-  await page.waitForSelector('[data-part="next"]');
-  const before = { state: await state(page), news: await news(page), said: await page.textContent('.said') };
+  await playDays(page, 2, 'saving');
+  await page.click('[data-part="buy"]');
+  const before = { state: await state(page), news: await news(page), cards: await page.textContent('[data-part="customers"]') };
   await page.reload();
-  assert.match(await page.textContent('[data-part="chapter"][data-id="meera"]'), /Day 3 of 6/);
+  assert.match(await page.textContent('[data-part="chapter"][data-id="meera"]'), /Day 3 of 10/);
   await tap(page, '[data-part="chapter"][data-id="meera"]');
-  await page.waitForSelector('[data-part="next"]');
   assert.deepEqual(await state(page), before.state, 'the same place after a reload');
   assert.equal(await news(page), before.news);
-  assert.equal(await page.textContent('.said'), before.said);
+  assert.equal(await page.textContent('[data-part="customers"]'), before.cards);
 
   // A press is cancelled when the finger slides off.
-  const next = page.locator('[data-part="next"]');
-  const box = await next.boundingBox();
-  await page.waitForTimeout(260);
+  const sleep = page.locator('[data-part="sleep"]');
+  const box = await sleep.boundingBox();
+  await page.waitForTimeout(310);
   await page.mouse.move(box.x + 20, box.y + 20);
   await page.mouse.down();
-  assert.ok(await next.evaluate((el) => el.classList.contains('is-pressed')));
-  await page.mouse.move(box.x + 20, box.y - 80);
-  assert.ok(!(await next.evaluate((el) => el.classList.contains('is-pressed'))));
+  assert.ok(await sleep.evaluate((el) => el.classList.contains('is-pressed')));
+  await page.mouse.move(box.x + 20, box.y - 200);
+  assert.ok(!(await sleep.evaluate((el) => el.classList.contains('is-pressed'))));
   await page.mouse.up();
   assert.equal((await state(page)).day, 2, 'a cancelled press does nothing');
+
+  // A double tap ends one day, not two.
+  await sleep.dblclick();
+  assert.equal((await state(page)).day, 3);
 
   // Home and back again, then another chapter, played by keyboard.
   await tap(page, '[data-part="home"]');
   assert.equal(await page.getAttribute('#app', 'data-view'), 'home');
   await tap(page, '[data-part="chapter"][data-id="kabir"]');
-  await page.waitForSelector('[data-part="next"]');
   assert.deepEqual([(await state(page)).chapter, (await state(page)).step], ['kabir', 'intro']);
   await readIntro(page, 'keyboard');
-  await page.waitForSelector('[data-part="offer"]');
-  await page.waitForTimeout(260);
-  await page.keyboard.press('ArrowLeft');
-  assert.equal(await page.textContent('[data-part="offer"]'), 'Ask ₹91');
+  await page.focus('[data-part="buy"]');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => window.APP.state().offers.length === 1 && !window.APP.busy);
-  assert.equal((await state(page)).step, 'choose', 'asking over the going price is turned down');
-  assert.equal(await page.textContent('[data-part="clerk"]'), '“Too high. Buyers pay ₹90.”');
+  assert.equal((await state(page)).dollars, 100);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(310);
+  await page.keyboard.press('Enter');
+  assert.equal((await state(page)).day, 1, 'the arrows move to the next button');
   console.log('✓ saving, home, press and keyboard');
+  await page.context().close();
+}
+
+/** With motion on, a quick player is never made to wait for the drawing. */
+async function quick() {
+  const page = await newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' });
+  await page.goto(url);
+  await tap(page, '[data-part="chapter"][data-id="meera"]');
+  await readIntro(page, 'quick');
+  const [rates, crowd] = await page.evaluate(() => {
+    const scene = document.querySelector('[data-part="scene"]');
+    const seen = [];
+    for (const part of ['buy', 'buy', 'sell', 'sell', 'buy']) {
+      document.querySelector(`[data-part="${part}"]`).click();
+      seen.push(scene.dataset.rate);
+    }
+    return [seen, scene.querySelector('.crowd-word').textContent];
+  });
+  assert.deepEqual(rates, ['91', '92', '91', '90', '91'], 'the sign answers every tap at once');
+  assert.equal(crowd, '7 want dollars');
+  console.log('✓ quick taps');
   await page.context().close();
 }
 
@@ -221,11 +230,11 @@ async function offlineAndUpdate() {
   execFileSync(process.execPath, ['scripts/build.mjs', 'second-build']);
   await page.evaluate(() => window.APP.updates.check());
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting);
-  await playDays(page, 2, 'last', 'update');
+  await playDays(page, 2, 'update');
   assert.equal(await build(), first, 'an update never interrupts a chapter');
   await Promise.all([page.waitForEvent('load'), tap(page, '[data-part="home"]')]);
   await page.waitForFunction(() => window.APP?.build === 'second-build');
-  assert.deepEqual([(await state(page)).day, (await state(page)).step], [2, 'choose'], 'the reload keeps the place');
+  assert.deepEqual([(await state(page)).day, (await state(page)).step], [2, 'play'], 'the reload keeps the place');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.curtain), undefined);
   console.log('✓ offline play, and an update that waits for the home screen');
   await context.close();
@@ -238,20 +247,19 @@ async function oneFile() {
   await page.goto(new URL('the-dollar-counter.html', url).href);
   await tap(page, '[data-part="chapter"][data-id="meera"]');
   await readIntro(page, 'one file');
-  await choose(page, 'last');
-  await page.waitForSelector('[data-part="next"]');
+  await playDays(page, 1, 'one file');
   assert.deepEqual(requests.filter((r) => !r.startsWith('data:')).length, 1, 'the one-file build asks for nothing else');
   console.log('✓ the one-file build');
   await page.context().close();
 }
 
-const first = 'first';
-const last = 'last';
 const checks = {
-  small: () => chapter({ name: 'Meera, 360 wide, first choices', size: { width: 360, height: 640 }, scheme: 'light', id: 'meera', pick: first, days: 6 }),
-  night: () => chapter({ name: 'Kabir, 393 wide, last choices, dark', size: { width: 393, height: 852 }, scheme: 'dark', id: 'kabir', pick: last, days: 7 }),
-  laptop: () => chapter({ name: 'Meera, laptop, last choices', size: { width: 1280, height: 800 }, scheme: 'light', id: 'meera', pick: last, days: 6 }),
-  sideways: () => chapter({ name: 'Any day, on its side', size: { width: 852, height: 393 }, scheme: 'dark', id: 'anyday', pick: first, days: 20 }),
+  small: () => chapter({ name: 'Meera, 360 wide', size: { width: 360, height: 640 }, scheme: 'light', id: 'meera' }),
+  night: () => chapter({ name: 'Kabir, 393 wide, dark, always asking', size: { width: 393, height: 852 }, scheme: 'dark', id: 'kabir', greedy: true }),
+  laptop: () => chapter({ name: 'Meera, laptop, always asking', size: { width: 1280, height: 800 }, scheme: 'light', id: 'meera', greedy: true }),
+  narrow: () => chapter({ name: 'Kabir, 360 wide', size: { width: 360, height: 640 }, scheme: 'light', id: 'kabir' }),
+  sideways: () => chapter({ name: 'Any day, on its side', size: { width: 852, height: 393 }, scheme: 'dark', id: 'anyday' }),
+  quick,
   saving, developerMode, oneFile,
 };
 

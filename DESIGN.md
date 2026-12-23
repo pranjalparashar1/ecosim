@@ -2,7 +2,7 @@
 
 ## The feel
 
-A picture book left open on the desk at night. Ink lines on warm paper, a little watercolour under each drawing, and handwriting for every word. Nothing flashes and nothing is graded. The player learns by watching the counter: news comes, people walk up or leave, and the sign changes.
+A picture book left open on the desk at night. Ink lines on warm paper, a little watercolour under each drawing, and handwriting for every word. Nothing flashes and nothing hurries: a day lasts until the player ends it. The player learns by running a shop at the counter, where every trade, theirs included, moves the sign.
 
 ## Brand slot
 
@@ -26,7 +26,7 @@ Components use the tokens at the top of `styles.css` and never a literal colour.
 | --- | --- |
 | `--bg`, `--surface` | The paper, and slips of paper that sit on it (news, buttons) |
 | `--fg`, `--muted`, `--line` | Ink, faint pencil, and the edge of a slip |
-| `--accent` | The current chapter in the menu, and keyboard focus |
+| `--accent` | Keyboard focus |
 | `--ochre`, `--clay`, `--brick` | Washes for gold, rupees, earth and Meera |
 | `--sage`, `--moss`, `--mist` | Washes for dollars, shirts and Kabir |
 | `--wood`, `--card`, `--dark` | The desk, the sign, and windows |
@@ -38,23 +38,25 @@ Ink reads at least 3:1 on every wash and text at least 4.5:1 on paper, checked b
 
 1. At most eight words at a time. The tests check every line the game can show.
 2. The sign always reads “$1 = ₹95” with the rupee’s direction in words under it.
-3. Never “wrong”, “incorrect” or “failed”. A worse call reads as what it cost: “Waiting cost you ₹500.”
+3. Never “wrong”, “incorrect” or “failed”. A missed goal reads as “Diwali came too soon” and how much more was needed.
 4. Sentence case, Indian number format for rupees.
-5. A button says what happens: “Offer ₹92”, “Go on”, “Next day”.
+5. A button says what happens: “Buy $100”, “Go on”, “End the day”.
 
 ## Motion
 
-Only transform and opacity are animated.
+Only transform and opacity are animated. Nothing waits for an animation: the numbers and the sign change on the tap, and the drawing catches up.
 
 | Moment | What moves | Time |
 | --- | --- | --- |
-| News arrives | The slip drops in and fades up | 420 ms |
-| A night passes (between days) | Sun sets, moon crosses, a dusk veil | 1.9 s |
-| Someone joins or leaves | Walks in from the side with a bob | 1 s each, 340 ms apart |
+| News arrives | The slip drops in and fades up | 320 ms |
+| A night passes (between days) | Sun sets, moon crosses, a dusk veil | 700 ms |
+| Someone joins or leaves | Walks in from the side with a bob | 700 ms each, 70 ms apart |
 | The sign changes | The price pops once | 320 ms |
-| An offer | Your money crosses to the clerk, then comes back (turned down) or the other money comes back (taken) | 700 ms each |
-| Turned down | The clerk shakes their head | 700 ms |
-| A good call | The lead hops twice | 920 ms |
+| A trade | Rupees cross the counter one way and dollars the other | 420 ms |
+| Money changes | The number pops once | 280 ms |
+| A customer is served | The lead hops twice | 920 ms |
+| A customer arrives or goes | Their card rises in, or leaves a word (“Thank you!”, “Walked off.”) | 320 ms, 1.1 s |
+| Something is missing | The button that gets it shakes once | 260 ms |
 | Something new in the scene | Fades in | 600 ms |
 | Pressing | Scale to 0.97, springs back on release | 360 ms |
 
@@ -62,12 +64,17 @@ With reduced motion on, everything jumps to its end and the lines stop breathing
 
 ## Layout
 
-One page that never scrolls. The home screen has the name, Meera and Kabir standing in the town, and the three chapters as slips of paper. In a chapter the header (pot, chapter name, the house that goes home) sits at the top, the news slip under it, the buttons at the bottom, and the scene fills the space between. On a wide screen the scene keeps its size and shows more of the town on either side.
+One page that never scrolls. The home screen has the name, Meera and Kabir standing in the town, and the three chapters as slips of paper. In a chapter the header (money and goal, the days as small suns, the house that goes home) sits at the top, the news slip under it, the shop at the bottom, and the scene fills the space between. The shop is a row of up to three customers over a row of three buttons: sell, buy, end the day. On a wide screen the scene keeps its size and shows more of the town on either side. On a phone held sideways the scene takes the left half and the words and buttons the right.
 
 ## Pacing
 
-A chapter opens like a picture book: one line at a time, each line bringing one new thing into the scene (the lead, what they trade, the counter, the sign, one crowd, then the other). During the days only the lead being played is drawn. The other lead walks in at the end of the chapter, as the story crosses the counter.
+A chapter opens with two lines: who this is, and what they need by Diwali. Then the shop opens and stays open. The first day has one customer and no “Ask”; the first news comes on day 2. On the first try the whisper under the news gives a few hints, and after that only rumours. The other lead walks in when a goal is met.
 
-## The trade
+## The shop
 
-Each trade is a haggle, one turn at a time. The clerk speaks first (“What will you pay for a dollar?”). You set your price with − and + either side of it, which shows what your dollars come to: “$400 × ₹92 = ₹36,800”. The button says what you do: “Offer ₹92”, or “Ask ₹92” when selling. Then your money goes over the counter, people walk in or out as the news spreads (two a turn) with the sign ticking after each one, and the clerk either takes it or shakes their head: “Too low. Others pay ₹94.”
+- **The sign is everyone.** Each $100 you buy adds a person who wants dollars and the sign goes up ₹1. Each $100 you sell does the reverse. Your pull fades by two people a night.
+- **News takes nights to arrive.** It moves the sign a little the next day, fully for two days, then fades. So there is time to act on it, and a price to pay for acting late.
+- **Rumours are bets.** About seven in ten are right.
+- **Customers wait.** A card shows what they pay, what they need, and how many days they will wait. A dashed edge means something is missing, and tapping it shakes the button that gets it.
+- **Faces are the haggle.** A smile can be asked for more. A frown will walk off. A straight face might do either.
+- **The trail of suns** at the top traces the price of a dollar over the days gone by.

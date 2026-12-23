@@ -184,8 +184,8 @@ export function startDevMode(APP) {
       out.textContent = [
         `version ${APP.version}, build ${APP.build}`,
         `theme ${document.documentElement.dataset.theme}`,
-        `chapter ${s.chapter}, day ${s.day + 1}, ${s.step}${s.choice ? ` (${s.choice})` : ''}`,
-        `saved ${s.saved}, run ${s.run}, seed ${s.seed}`,
+        `chapter ${s.chapter}, day ${s.day + 1}, ${s.step}, festival ${s.round + 1}`,
+        `₹${s.rupees}, $${s.dollars}, own pull ${s.push}, seed ${s.seed}`,
         `insets ${insets(probe).join(' ')}`,
         `display ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}`,
         `updates ${APP.updates.status}`,

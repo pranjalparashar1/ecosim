@@ -1,6 +1,6 @@
 # The Dollar Counter
 
-A little drawn game about what moves the rupee. Each day brings one piece of news, you make one call, and you watch the crowd at the dollar counter walk in or out and the price of $1 change. Play Meera, who imports gold, then Kabir, who exports shirts, then as many days as you like. Made for someone preparing for the RBI Grade B exam, to play for a few minutes before bed.
+A little drawn game about what moves the rupee. Run Meera's gold shop, then Kabir's shirt workshop: buy and sell dollars, serve customers before they give up, bet on news and rumours, and reach your goal by Diwali. Every trade at the dollar counter moves the price of $1, yours included. Made for someone preparing for the RBI Grade B exam, to play for a few minutes before bed.
 
 The numbers in the game are invented and larger than life. The directions are real.
 
@@ -20,7 +20,7 @@ Then open http://localhost:8080.
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Tests the market rules, every chapter's numbers and words, and saving |
+| `npm test` | Tests the market, money, customers, words and saving, and that careful play beats careless play |
 | `npm run check` | Checks syntax, the offline file list, part names, contrast and versions |
 | `npm run e2e` | Plays the game in a browser at phone and laptop size. Needs `npm install --no-save playwright` first |
 
