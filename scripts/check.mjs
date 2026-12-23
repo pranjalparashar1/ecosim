@@ -57,7 +57,7 @@ for (const theme of ['light', 'dark']) {
   const block = css.match(new RegExp(`^:root\\[data-theme='${theme}'\\] \\{([\\s\\S]*?)\\n\\}`, 'm'))[1];
   const token = Object.fromEntries([...block.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
   // Ink must read on paper and on every wash it is drawn over.
-  const washes = ['card', 'ochre', 'sage', 'clay', 'brick', 'moss', 'wood', 'mist'];
+  const washes = ['card', 'ochre', 'sage', 'clay', 'brick', 'moss', 'wood', 'mist', 'skin', 'pale'];
   const pairs = [
     ['fg', 'bg', 10], ['fg', 'surface', 10], ['muted', 'bg', 4.5], ['muted', 'surface', 4.5],
     ['accent', 'bg', 4.5], ['accent', 'surface', 4.5], ['bg', 'fg', 4.5],

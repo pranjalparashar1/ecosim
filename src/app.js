@@ -1,21 +1,21 @@
-// The shell: holds the game, moves the line along, and shows the sign, the drawers and the notebook.
+// The shell: holds the game, and shows who is talking, the price, the drawers, the savings and the notebook.
 
 import { h, play, reduceMotion, s, toast } from './dom.js';
 import { inr, usd } from './format.js';
 import {
-  COMMITS, FLAME, HIGHEST, LOWEST, calendar, canMove, face, isNew, newGame, reduce, restore, shops,
+  COMMITS, HIGHEST, LOWEST, TRIES, amount, calendar, canMove, canOffer, canPass, goalOf, introLines, isNew, lesson, newGame, reduce, restore, shops,
 } from './game.js';
-import { DOLLAR_NOTE, FACE, ITEMS, NEWS, RUPEE_NOTE } from './pictures.js';
+import { DOLLAR_NOTE, FACE, GOAL_ICONS, ITEMS, NEWS, RUPEE_NOTE } from './pictures.js';
 import { trackPresses } from './press.js';
 import { line, shape, traceAll } from './sketch.js';
 import { body, createStage, draw, startBreathing } from './stage.js';
 import { KEYS, onStorageFail, read, write } from './storage.js';
-import { CALM, DAYS, EVENTS, NOTE, PEOPLE, STORY } from './town.js';
+import { CALM, DAYS, EVENTS, GOALS, NOTE, PEOPLE, REPLIES, SAYS } from './town.js';
 import { startUpdates } from './updates.js';
 import { BUILD, ONE_FILE, VERSION } from './version.js';
 
-// `pace` is how long one person takes at the counter, in milliseconds.
-const APP = { version: VERSION, build: BUILD, lastError: null, dev: null, pace: 650, log: () => {} };
+// `pace` is how long a customer's answer stays up before the next one steps up, in milliseconds.
+const APP = { version: VERSION, build: BUILD, lastError: null, dev: null, pace: 1500, log: () => {} };
 window.APP = APP;
 
 /* ---------- Error net ---------- */
@@ -58,11 +58,16 @@ const CROSS = { wash: [], ink: [line([7, 7], [21, 21]), line([21, 7], [7, 21])] 
 
 const iconButton = ({ part }, label, picture, onclick) => h('button', { class: 'icon', type: 'button', 'data-part': part, 'data-press': true, 'aria-label': label, onclick }, icon(picture));
 
-const days = s('svg', { class: 'days', viewBox: '0 0 200 32', role: 'img', 'data-part': 'days' });
+const goalIcon = h('div', { class: 'goal-icon' });
+const goalBar = h('i');
+const goalSum = h('b');
+const daysLeft = h('span');
+const gain = h('b', { class: 'gain', 'aria-hidden': 'true' });
+const goal = h('div', { class: 'goal', 'data-part': 'goal' }, goalIcon, h('div', { class: 'bar' }, goalBar), daysLeft, goalSum, gain);
 const news = h('section', { class: 'news', 'data-part': 'news', 'aria-live': 'polite' });
 const panel = h('section', { class: 'panel', 'data-part': 'actions' });
 const bookButton = iconButton({ part: 'notebook' }, 'Notebook', NOTEBOOK, openBook);
-const top = h('header', { class: 'top' }, days, bookButton, iconButton({ part: 'home' }, 'Home', HOUSE, goHome));
+const top = h('header', { class: 'top' }, goal, bookButton, iconButton({ part: 'home' }, 'Home', HOUSE, goHome));
 
 const name = h('h1', { class: 'name' }, 'The Dollar Counter');
 const homeActions = h('div', { class: 'home-actions' });
@@ -87,6 +92,7 @@ function fit() {
   } else {
     stage.fit({ ...box, top: news.offsetTop + news.offsetHeight, bottom: panel.offsetTop - 8 }, screen);
   }
+  point();
 }
 window.addEventListener('resize', fit);
 
@@ -111,37 +117,57 @@ function button(label, { part, onpick, className = 'choice' }) {
 const appear = (el, distance = 10) =>
   play(el, [{ opacity: 0, transform: `translateY(${distance}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE_OUT });
 
-function showNews(text, art) {
-  const key = text ? `${state.year} ${state.day} ${text}` : '';
+/** Fills the space over the scene with what someone says, or with news. A speaker's words point at them. */
+function say(text, { from, name, art } = {}) {
+  const key = text ? `${state.year} ${state.day} ${state.line.length} ${state.tries} ${text}` : '';
   if (news.dataset.key === key) return;
   news.dataset.key = key;
-  news.replaceChildren(...(text ? [h('div', { class: 'slip' }, art && icon(NEWS[art], 80), h('p', {}, text))] : []));
-  if (text) appear(news.firstChild, -12);
+  news.replaceChildren(...(text ? [h('div', { class: from ? 'slip voice lit' : 'slip lit', 'data-from': from },
+    art && icon(art, from ? 28 : 80), h('p', {}, name && h('b', {}, name), text))] : []));
+  if (!text) return;
+  if (from && art) news.querySelector('svg').setAttribute('viewBox', '-13 -13 26 26');
+  point();
+  appear(news.firstChild, from ? 8 : -12);
 }
 
-/** The days to Diwali as a line of small suns. The days gone by sit as high as the price they closed on. */
-function drawDays() {
-  const x = (d) => 8 + (d * 184) / (DAYS - 1);
-  const y = (price) => Math.min(29, Math.max(3, 16 - (price - CALM) * 0.7));
-  const known = [...state.prices, ...(state.step === 'day' ? [state.price] : [])].map((price, d) => [x(d), y(price)]);
-  const suns = Array.from({ length: DAYS }, (_, d) => {
-    const [cx, cy] = known[d] ?? [x(d), 16];
-    return s('circle', { class: d === state.day ? 'sun-today' : d < state.day ? 'sun-gone' : 'sun-ahead', cx, cy, r: d === state.day ? 5 : 2.6 });
-  });
-  days.replaceChildren(...(known.length > 1 ? [s('path', { class: 'ink', d: traceAll([line(...known)], 5, 0.3) })] : []), ...suns);
-  days.setAttribute('aria-label', `Day ${Math.min(DAYS, state.day + 1)} of ${DAYS}`);
+/** Aims the tail of a speech bubble at whoever is talking. */
+function point() {
+  const bubble = news.querySelector('.voice');
+  if (!bubble) return;
+  const { left, width } = bubble.getBoundingClientRect();
+  bubble.style.setProperty('--tail', `${Math.min(width - 34, Math.max(20, stage.across(bubble.dataset.from) - left - 8))}px`);
 }
 
-/* ---------- The counter's panel: a drawer either side of the sign ---------- */
+/** What has been saved, what it is for, and how long is left. */
+function drawGoal() {
+  const { key, name: thing, cost } = goalOf(state);
+  if (goalIcon.dataset.key !== key) goalIcon.replaceChildren(icon(GOAL_ICONS[key]));
+  goalIcon.dataset.key = key;
+  goalBar.style.transform = `scaleX(${Math.min(1, state.saved / cost)})`;
+  goalSum.textContent = `${inr(state.saved)} of ${inr(cost)}`;
+  const left = DAYS - state.day;
+  daysLeft.textContent = left > 1 ? `${left} days left` : left === 1 ? 'Last day' : 'Diwali';
+  goal.setAttribute('aria-label', `Saved for ${thing}`);
+}
+
+function showGain(earned) {
+  if (!earned) return;
+  gain.textContent = `${earned > 0 ? '+' : ''}${inr(earned)}`;
+  play(gain, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'translateY(12px)', opacity: 1, offset: 0.25 }, { transform: 'translateY(8px)', opacity: 1, offset: 0.8 }, { transform: 'none', opacity: 0 }], { duration: 1400, easing: EASE_OUT });
+}
+
+/* ---------- The counter's panel: a drawer either side of the price ---------- */
 
 const MOST_NOTES = 24;
 function drawer({ part }, note) {
+  const under = h('small');
   const pile = s('svg', { class: 'pile', viewBox: '0 0 72 60', 'aria-hidden': 'true' });
   const sum = h('b');
   let shown = -1;
   return {
-    el: h('div', { class: 'drawer', 'data-part': part }, pile, sum),
-    set(count, text) {
+    el: h('div', { class: 'drawer', 'data-part': part }, pile, sum, under),
+    set(count, text, more = '') {
+      under.textContent = more;
       const n = Math.min(MOST_NOTES, Math.ceil(count));
       if (n !== shown) {
         shown = n;
@@ -177,86 +203,99 @@ function nudger({ part }, by, label, sign) {
 const price = h('output', { class: 'price', 'data-part': 'price' });
 const less = nudger({ part: 'less' }, -1, 'One rupee less', '−');
 const more = nudger({ part: 'more' }, 1, 'One rupee more', '+');
-const shutter = h('button', { class: 'choice primary', type: 'button', 'data-part': 'shutter', 'data-press': true, onclick: () => setOpen(!state.open) });
-const counter = h('div', { class: 'counter' }, rupees.el,
-  h('div', { class: 'sign' }, less, h('p', {}, h('span', {}, '$1'), price), more),
-  dollars.el, shutter);
+const which = h('span');
+const pass = h('button', { class: 'choice', type: 'button', 'data-part': 'pass', 'data-press': true, onclick: () => decide('pass') }, 'Say no');
+const deal = h('button', { class: 'choice primary', type: 'button', 'data-part': 'offer', 'data-press': true, onclick: () => decide(amount(state) ? 'offer' : 'pass') });
+const note = h('p', { class: 'note-line', 'data-part': 'note', 'aria-live': 'polite' });
+const counter = h('div', { class: 'counter' }, note, rupees.el,
+  h('div', { class: 'sign' }, less, h('p', {}, which, price, h('span', {}, 'for $1')), more),
+  dollars.el, h('div', { class: 'answers' }, deal, pass));
 
-function drawCounter() {
-  price.textContent = inr(state.price);
-  less.disabled = state.price === LOWEST || !canMove(state);
-  more.disabled = state.price === HIGHEST || !canMove(state);
+function drawDrawers() {
   rupees.set(state.rupees / (NOTE * CALM), inr(state.rupees));
-  dollars.set(state.dollars / NOTE, usd(state.dollars));
-  shutter.textContent = state.open ? 'Pause' : 'Open';
+  dollars.set(state.dollars / NOTE, usd(state.dollars), state.dollars ? `paid ${inr(Math.round(state.paid / state.dollars))}` : '');
+  // The dollar drawer first appears when there is something in it.
+  dollars.el.style.visibility = state.dollars || state.taught || state.day || state.today ? '' : 'hidden';
+}
+
+function drawOffer() {
+  const { wants } = state.line[0];
+  const size = amount(state);
+  which.textContent = wants ? 'You ask' : 'You pay';
+  price.textContent = inr(state.price);
+  for (const [el, end] of [[less, LOWEST], [more, HIGHEST]]) {
+    el.disabled = state.price === end;
+    el.style.visibility = canMove(state) ? '' : 'hidden';
+  }
+  deal.textContent = size ? `${wants ? 'Sell' : 'Buy'} ${usd(size)} for ${inr(size * state.price)}` : wants ? 'Sorry, no dollars left' : 'Sorry, not enough rupees';
+  deal.disabled = !canOffer(state) && !canPass(state);
+  pass.style.display = canPass(state) && size ? '' : 'none';
+}
+
+/** Whoever is at the counter, what they say, and what can be done about it. */
+function drawCustomer() {
+  const [person] = state.line;
+  const { wants, who, name: called } = person;
+  const lines = REPLIES[wants ? 'wants' : 'brings'];
+  const words = state.reply ? [lines[state.reply], state.taught && state.tries === TRIES - 1 && REPLIES.last].filter(Boolean).join(' ')
+    : PEOPLE[who].says.replace('{n}', usd(person.notes * NOTE));
+  say(words, { from: 'customer', name: state.reply ? null : called, art: ITEMS[who] });
+  stage.mood(state.reply ? 'sad' : 'happy');
+  stage.label(`At the counter: ${words} ${state.line.length - 1} more waiting.`);
+  const hint = lesson(state);
+  note.textContent = hint ? `Nani: ${SAYS[hint]}` : '';
+  drawOffer();
 }
 
 function drawTown() {
-  const { flame } = state;
-  stage.town({ lamp: flame / FLAME, worth: Math.min(1.45, Math.max(0.45, 1 - (state.price - CALM) * 0.028)), shops: shops(state), festive: state.step === 'diwali' });
+  const { step, year } = state;
+  const bought = GOALS.slice(0, year + (step === 'done' ? 1 : 0)).map(({ key }) => key);
+  stage.town({ bought, shops: shops(state), festive: ['done', 'short'].includes(step) || bought.includes('lights') });
 }
 
-function drawLine(still) {
-  const moods = new Map(state.line.map((p) => [p.id, face(p, state.price)]));
-  stage.line(state.line, { last: state.last, still });
-  // Someone on their way out keeps the face they left with.
-  stage.faces((id) => moods.get(id));
-  const count = (mood) => [...moods.values()].filter((m) => m === mood).length;
-  stage.label(`${state.line.length} in line: ${count('happy')} smiling, ${count('flat')} unsure, ${count('sad')} frowning. The lamp is ${['out', 'low', 'steady', 'bright'][Math.ceil((state.flame / FLAME) * 3)]}.`);
-}
+/** Kabir and Meera come one at a time on the first day. After that the line can be seen. */
+const inLine = () => (['morning', 'deal'].includes(state.step) ? state.line.slice(0, state.taught || state.day ? undefined : 1) : []);
 
 /* ---------- Playing ---------- */
 
 function setPrice(by) {
-  if (!commit({ type: 'price', by })) return;
-  drawCounter();
-  drawTown();
-  drawDays();
-  drawLine();
+  if (answering || !commit({ type: 'price', by })) return;
+  drawOffer();
 }
 
-let timer;
-/** Opens or pauses the counter. While it is open people step up by themselves, and the price can still move. */
-function setOpen(open) {
-  if (!commit({ type: open ? 'open' : 'close' })) return;
+let answering = null; // the timer while a customer's last words are up
+
+/** Makes the offer, or says no. They answer at once, and the next customer steps up a moment later. */
+function decide(type) {
+  if (answering || performance.now() - shownAt < GUARD) return;
+  shownAt = performance.now();
+  const waiting = state.line.length;
+  if (!commit({ type })) return;
   navigator.vibrate?.(10);
-  drawCounter();
-  schedule();
+  if (state.line.length === waiting) { drawCustomer(); stage.shake(); return; }
+  const { result, wants, price: at, cost, earned } = state.last;
+  const words = REPLIES[result];
+  say(words, { from: 'customer' });
+  stage.label(words);
+  stage.mood({ gone: 'sad', refused: 'sad', just: 'flat' }[result] ?? 'happy');
+  if (at) stage.swap(wants);
+  note.textContent = !at || !wants ? '' : `Paid ${inr(cost)}, sold at ${inr(at)}. ${inr(Math.abs(earned))} ${earned < 0 ? 'lost' : 'earned'}.`;
+  drawDrawers();
+  drawGoal();
+  showGain(earned);
+  counter.dataset.answering = '';
+  answering = setTimeout(moveOn, APP.pace);
 }
 
-function schedule() {
-  clearTimeout(timer);
-  if (root.dataset.view !== 'play' || state.step !== 'day') return;
-  if (state.open && state.line.length) timer = setTimeout(stepUp, APP.pace);
-  else if (!state.line.length) timer = setTimeout(nightfall, APP.pace);
+/** A tap while a customer is answering brings the next one at once. */
+function moveOn() {
+  clearTimeout(answering);
+  answering = null;
+  delete counter.dataset.answering;
+  shownAt = performance.now();
+  resume();
 }
-
-function stepUp() {
-  if (!commit({ type: 'step' })) return;
-  const { last } = state;
-  if (last.result === 'served') stage.swap(last.wants);
-  drawLine();
-  if (state.step === 'out') { timer = setTimeout(resume, APP.pace * 1.5); drawTown(); return; }
-  drawCounter();
-  drawTown();
-  schedule();
-}
-
-function nightfall() {
-  if (!commit({ type: 'night' })) return;
-  stage.night();
-  if (state.step === 'diwali') { resume(); return; }
-  showNews(...headline());
-  drawDays();
-  drawCounter();
-  drawTown();
-  drawLine();
-}
-
-function headline() {
-  const key = calendar(state)[state.day];
-  return key ? [EVENTS[key].line, key] : [];
-}
+panel.addEventListener('click', () => { if (answering && performance.now() - shownAt > GUARD) moveOn(); });
 
 const page = (label) => {
   panel.replaceChildren(button(label, { part: 'next', className: 'choice primary', onpick: goOn }));
@@ -265,48 +304,64 @@ const page = (label) => {
   panel.firstChild.focus({ preventScroll: true });
 };
 
+const filled = (text) => text.replace('{n}', inr(goalOf(state).cost));
+
+/** The words and the button for each step without a customer. */
+function pages() {
+  const { step, beat, day } = state;
+  const key = calendar(state)[day];
+  const { bought, cost } = goalOf(state);
+  return {
+    intro: () => [filled(introLines(state)[beat]), { from: 'nani', name: 'Nani' }, beat < introLines(state).length - 1 ? 'Go on' : 'Open the counter'],
+    morning: () => (key ? [EVENTS[key].line, { art: NEWS[key] }, 'Open the counter'] : [SAYS.bye, { from: 'nani', name: 'Nani' }, 'Open the counter']),
+    evening: () => [state.today > 0 ? `${inr(state.today)} earned today.` : state.today < 0 ? `${inr(-state.today)} lost today.` : 'Nothing earned today.', {}, 'Next morning'],
+    done: () => [bought, {}, 'Go on'],
+    short: () => [`It’s Diwali. We’re ${inr(cost - state.saved)} short.`, {}, 'Try again'],
+  }[step]();
+}
+
 /** Draws the game as it stands. */
 function resume() {
-  clearTimeout(timer);
-  const { step, beat } = state;
-  for (const el of [days, bookButton]) el.style.visibility = step === 'intro' ? 'hidden' : '';
-  stage.evening(step === 'diwali' || step === 'out');
-  stage.cast(step === 'intro' ? ['nani', 'going'][beat] : step === 'diwali' ? 'hosts' : 'nobody');
-  drawDays();
+  const { step, beat, day, year, taught } = state;
+  const still = root.dataset.view !== 'play';
+  goal.style.visibility = step === 'intro' && year === 0 && beat === 0 ? 'hidden' : '';
+  bookButton.style.visibility = taught ? '' : 'hidden';
+  stage.evening(['evening', 'done', 'short'].includes(step));
+  stage.cast(step === 'intro' || !taught || (step === 'morning' && !calendar(state)[day]) ? 'nani' : 'nobody');
+  drawGoal();
   drawTown();
-  stage.line(step === 'day' ? state.line : [], { still: root.dataset.view !== 'play' });
-  if (step === 'day') {
-    showNews(...headline());
+  stage.line(inLine(), { served: Boolean(state.last?.price), still });
+  if (step === 'deal') {
     if (!counter.isConnected) panel.replaceChildren(counter);
-    drawCounter();
-    drawLine();
-    schedule();
+    drawDrawers();
+    drawCustomer();
+    deal.focus({ preventScroll: true });
   } else {
-    showNews({ intro: STORY.intro[beat], diwali: STORY.diwali, out: STORY.out }[step]);
-    page({ intro: 'Go on', diwali: 'Another year', out: 'Try again' }[step]);
-    if (step !== 'intro') updates?.tryApply();
+    const [words, look, label] = pages();
+    say(words, look);
+    stage.mood('happy');
+    stage.label(words);
+    page(label);
+    if (['done', 'short'].includes(step)) updates?.tryApply();
   }
   fit();
 }
 
 function goOn() {
-  if (commit({ type: state.step === 'intro' ? 'beat' : 'next' })) resume();
+  const { step } = state;
+  if (!commit({ type: step === 'intro' ? 'beat' : 'next' })) return;
+  if (step === 'evening') stage.night();
+  resume();
+  if (step === 'morning' && !calendar(state)[state.day]) stage.cast('going');
 }
 
 /* ---------- The notebook: only what has been seen ---------- */
 
-const noteIcon = (picture) => s('svg', { class: 'note-icon', viewBox: '-17 -10 34 20', 'aria-hidden': 'true' }, draw(picture, 3));
-
-function personPage([who, side]) {
-  const [gave, got] = side === 'wants' ? [RUPEE_NOTE, DOLLAR_NOTE] : [DOLLAR_NOTE, RUPEE_NOTE];
-  const arrow = { wash: [], ink: [line([4, 14], [23, 14]), line([17, 8], [23, 14], [17, 20])] };
-  return h('li', { 'aria-label': side === 'wants' ? 'Gave rupees and took dollars' : 'Gave dollars and took rupees' },
-    s('svg', { viewBox: '-20 -82 40 84', 'aria-hidden': 'true' }, draw(body({ who, id: 3 }), 5), draw(FACE.happy, 5), ITEMS[who] && s('g', { transform: 'translate(0 -69)' }, draw(ITEMS[who], 8))),
-    h('div', { class: 'swap' }, noteIcon(gave), icon(arrow), noteIcon(got)));
-}
+const personPage = ([who, side]) => h('li', {},
+  s('svg', { viewBox: '-20 -82 40 84', 'aria-hidden': 'true' }, draw(body({ who, id: 3 }), 5), draw(FACE.happy, 5), s('g', { transform: 'translate(0 -69)' }, draw(ITEMS[who], 8))),
+  h('p', {}, side === 'wants' ? 'wants $' : 'has $'));
 
 function openBook() {
-  if (state.open) setOpen(false);
   const people = Object.entries(state.book.people);
   const seen = Object.entries(state.book.news);
   const missing = Object.keys(PEOPLE).length - people.length;
@@ -332,7 +387,6 @@ function drawHome(asking = false) {
   if (asking) doubt = setTimeout(drawHome, 5000);
   const fresh = isNew(state);
   homeActions.replaceChildren(...[
-    state.best > 0 && h('p', { class: 'best' }, `Best: ${state.best} Diwali${state.best === 1 ? '' : 's'}`),
     button(fresh ? 'Start' : 'Carry on', { part: 'play', className: 'choice primary', onpick: enter }),
     !fresh && button(asking ? 'Lose everything and start again?' : 'New game', { part: 'new-game', onpick: startOver }),
   ].filter(Boolean));
@@ -350,8 +404,9 @@ function enter() {
 }
 
 function goHome() {
-  clearTimeout(timer);
-  commit({ type: 'close' });
+  clearTimeout(answering);
+  answering = null;
+  delete counter.dataset.answering;
   root.dataset.view = 'home';
   stage.evening(false);
   stage.line([]);
@@ -369,12 +424,11 @@ function goHome() {
 window.addEventListener('keydown', (e) => {
   const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
   if (e.key === 'Tab' || by) document.documentElement.dataset.kbd = '';
-  if (!by || book.open || root.dataset.view !== 'play' || state.step !== 'day') return;
+  if (!by || book.open || root.dataset.view !== 'play' || state.step !== 'deal') return;
   e.preventDefault();
   setPrice(by);
 });
 window.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kbd; });
-document.addEventListener('visibilitychange', () => { if (document.hidden && state.open) setOpen(false); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.setTheme());
 
 const DEV_TAPS = 7;
@@ -404,7 +458,7 @@ startBreathing(reduceMotion);
 // Every move is saved, so a reload loses nothing once the page is hidden, a year has ended,
 // or the player is on the home screen.
 const updates = startUpdates({
-  isSafe: () => document.hidden || ['diwali', 'out'].includes(state.step) || root.dataset.view === 'home',
+  isSafe: () => document.hidden || ['done', 'short'].includes(state.step) || root.dataset.view === 'home',
   log: (text) => APP.log(text),
 });
 APP.updates = updates;

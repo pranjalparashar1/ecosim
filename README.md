@@ -1,6 +1,6 @@
 # The Dollar Counter
 
-A little drawn game about what moves the rupee. Nani has left you her dollar counter. Set the price of a dollar, watch the faces in the line, and keep her lamp lit until Diwali. Nothing is explained: you find out who comes, what they want and why the price moves. Made for someone preparing for the RBI Grade B exam, to play for a few minutes before bed.
+A little drawn game about what moves the rupee. Help Nani at her dollar counter: buy dollars, sell them for more, and earn a new roof before Diwali. The game tells you how to play. Why the price keeps moving is yours to find out. Made for someone preparing for the RBI Grade B exam, to play for a few minutes before bed.
 
 The numbers in the game are invented and larger than life. The directions are real.
 
@@ -20,7 +20,7 @@ Then open http://localhost:8080.
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Tests the trades, the news, the lamp, the words and saving, and that finding things out pays |
+| `npm test` | Tests the first lessons, the trades, the news, the words and saving, and that listening and reading the news pay |
 | `npm run check` | Checks syntax, the offline file list, part names, contrast and versions |
 | `npm run e2e` | Plays the game in a browser at phone and laptop size. Needs `npm install --no-save playwright` first |
 

@@ -1,62 +1,49 @@
-// Players for the tests and for tuning. Each names the price they want, in the morning and as the line moves.
-// They use only what a player can see: the faces in the line, the drawers and the past.
-import { NOTE } from '../src/town.js';
-import { HIGHEST, IN_SIGHT, LOWEST, face, fairPrice, reduce } from '../src/game.js';
+// Players for the tests and for tuning. They use only what a player can see: what each customer
+// says, the drawer, and the past. The reader has also learned what each piece of news does.
+import { DAYS } from '../src/town.js';
+import { canOffer, canPass, goingPrice, reduce } from '../src/game.js';
 
-/** What a price would do to today's line: how many leave, and how the dollars would end up. */
-function forecast(state, price) {
-  let left = 0;
-  let { dollars, rupees } = state;
-  for (const person of state.line.slice(0, IN_SIGHT)) {
-    const size = person.notes * NOTE * (person.wants ? 1 : -1);
-    const able = dollars - size >= 0 && rupees + size * price >= 0;
-    if (face(person, price) === 'sad' || !able) { if (person.who !== 'hat') left += 1; } else {
-      dollars -= size;
-      rupees += size * price;
-    }
-  }
-  return { left, dollars: dollars / NOTE, rupees: rupees / (NOTE * price) };
+const BACK = { little: 2, much: 6, far: 10 }; // how far to give way after each kind of no
+
+/** Gives way when turned down, and asks for a little more after an easy deal. */
+function haggle(state, bold = 2) {
+  const [{ wants }] = state.line;
+  const way = wants ? 1 : -1;
+  if (state.reply) return state.price - way * BACK[state.reply];
+  return state.price + way * bold;
 }
 
-const best = (state, cost) => {
-  let winner = state.price;
-  let least = Infinity;
-  for (let price = LOWEST; price <= HIGHEST; price++) {
-    const c = cost(forecast(state, price), price) + Math.abs(price - state.price) * 0.001;
-    if (c < least) [least, winner] = [c, price];
-  }
-  return winner;
-};
-
 export const BOTS = {
-  /** Never touches the sign. */
-  still: (state) => state.price,
-  /** Puts the sign at ₹90 and holds it there. */
-  fixed: () => 90,
-  /** Pleases the line in front of them and never looks at the drawers. */
-  pleaser: (state) => best(state, ({ left }) => left),
-  /** Weighs the people who leave against a drawer running low. */
-  keeper: (state) => best(state, ({ left, dollars, rupees }) => left + 4 / (1 + Math.min(dollars, rupees))),
-  /** A keeper who has learned who comes after each piece of news. The fair price stands in for that knowledge. */
-  knower: (state) => {
-    const fair = fairPrice(state);
-    return best(state, ({ left, dollars, rupees }, price) => left + 4 / (1 + Math.min(dollars, rupees)) + 0.2 * Math.abs(price - fair));
+  /** Only ever taps the filled button. */
+  tapper: (state) => state.price,
+  /** Listens to the customer, and won't sell for less than was paid. */
+  haggler: (state) => {
+    const price = haggle(state);
+    return state.line[0].wants && price * state.dollars <= state.paid ? null : price;
+  },
+  /** Knows where the price is heading: fills the drawer before it climbs, and empties it before it falls. */
+  reader: (state) => {
+    const [{ wants }] = state.line;
+    const now = goingPrice(state);
+    const next = state.day < DAYS - 1 ? goingPrice({ ...state, day: state.day + 1 }) : now - 20;
+    if (wants && next > now + 5 && state.dollars <= 200) return null;
+    if (state.reply) return haggle(state);
+    if (!wants && next < now - 5) return now - 8;
+    return now + (wants ? 6 : -6);
   },
 };
 
 /** Plays from a state to the end of its year. */
 export function playYear(state, bot, watch = () => {}) {
   let s = state;
-  while (s.step === 'intro') s = reduce(s, { type: 'beat' });
-  while (s.step === 'day') {
-    s = reduce(s, { type: 'price', by: BOTS[bot](s) - s.price });
-    s = reduce(s, { type: 'open' });
-    watch(s);
-    while (s.line.length && s.step === 'day') {
-      s = reduce(s, { type: 'step' });
-      if (s.step === 'day') s = reduce(s, { type: 'price', by: Math.sign(BOTS[bot](s) - s.price) });
-    }
-    if (s.step === 'day') s = reduce(s, { type: 'night' });
+  const go = (type, more) => { s = reduce(s, { type, ...more }); watch(s); };
+  while (s.step === 'intro') go('beat');
+  while (!['done', 'short'].includes(s.step)) {
+    if (s.step !== 'deal') { go('next'); continue; }
+    const price = BOTS[bot](s);
+    if (price !== null) go('price', { by: price - s.price });
+    if (!canOffer(s) && !canPass(s)) go('price', { by: 1 }); // Nani wants a profit
+    go(price !== null && canOffer(s) || !canPass(s) ? 'offer' : 'pass');
   }
   return s;
 }
