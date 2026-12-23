@@ -2,12 +2,12 @@
 
 ## Current state
 
-Version 3 is a shop you run, after pranjal called 2.2 “a click-to-advance animation”. You start with ₹30,000 and ten days to reach a goal before Diwali. One screen is always open: buy or sell $100 at a time, serve up to three waiting customers, ask them for more if their face allows it, and end the day when you choose. Your own trades move the sign by ₹1 each. News moves it over the following nights, and rumours about tomorrow are right about seven times in ten, so stocking up early or holding out is a bet. The goal can be missed. Meera buys dollars for gold and is paid in rupees; Kabir pays rupees to make shirts and is paid in dollars two days later. “Any day” raises the goal each festival and swaps the two shops, until one is missed. The first try at each story uses fixed news with a few hints; later tries deal new news. Every move is saved. Merging to `main` publishes it at https://pranjalparashar1.github.io/ecosim/.
+Version 4 is a new game, designed from scratch after pranjal said the player “has to find out naturally” and to start fresh. You run the dollar counter and set the price of $1 yourself. Nani goes to the hills and leaves you her counter and her lamp. Each morning a line forms and every face answers the sign as you move it: some want a cheap dollar, some a dear one. You open, and they step up one by one. People who leave empty-handed, because of the price or an empty drawer, sink the lamp. Keep it lit for ten days, to Diwali, and another year begins, harder. News says only what happened. Who comes after it, what they bring, what your price does to Meera's and Kabir's shops, and who turns up when a price is held too far from fair are all left to find out. A notebook fills in with what you have seen. Every move is saved. Merging to `main` publishes it at https://pranjalparashar1.github.io/ecosim/.
 
 ## Next steps
 
-1. Hear how pranjal finds running the shop in version 3: is it a game now, and is the goal too easy or too hard?
-2. Add news to “Any day” as new lessons are wanted: foreign investors leaving, the RBI selling dollars, interest rates.
+1. Hear how pranjal finds version 4: does working it out feel good, and is the first year too hard or too easy?
+2. Later years could bring the RBI: a big drawer that can lean against the price, and interest rates.
 
 ## Open decisions
 
@@ -22,11 +22,12 @@ None.
 
 - **Merge authority:** pranjal has let Claude merge pull requests (22 December 2026). Merge only when CI is green.
 - **Packages:** none at runtime. Playwright is approved for tests and for redrawing icons, and is not listed in `package.json`.
-- Rules go in `src/market.js`, news and chapters in `src/days.js`, playing the game in `src/game.js`, drawings in `src/pictures.js`. None of these touch the page. `src/stage.js` animates the drawing and `src/app.js` runs the page.
+- People, news and story lines go in `src/town.js`, the rules in `src/game.js`, drawings in `src/pictures.js`. None of these touch the page. `src/stage.js` animates the drawing and `src/app.js` runs the page.
 - Results are always worked out by the formulas, never typed in.
 - At most eight words are asked of the player at a time. The tests check every line.
-- A goal can be missed, but the words stay kind: “Diwali came too soon”, how much more was needed, and “Try again”. Never “wrong”.
+- The lamp can go out, but the words stay kind: “The lamp went out” and “Try again”. Never “wrong”.
 - The player never waits for the drawing. Every tap changes the page at once and the animation catches up.
+- Never explain the economics in words, on any screen. The tests refuse a story or news line that mentions dollars, rupees or prices.
 - Leave out any text or picture the player can act without, and show each fact once. One filled button per screen: the one that moves the game on.
 - Before a release, play it and count: moves should far outnumber taps that only advance, and careless play should end worse than careful play. `tests/bots.mjs` has players for this.
 - Each release changes one thing, and gets a version and a changelog entry here.
@@ -42,11 +43,19 @@ None.
 - 3.0: goals were set by simulation. On the first news, taking every customer as they come reaches Meera’s goal about 4 times in 10 and Kabir’s about 1 in 10; reading news and faces nearly always does.
 - 3.0: selling pays ₹1 less than the sign, so buying and selling straight back returns every rupee and a slip costs nothing.
 - One shop moving the rate by ₹1 with $100 is larger than life. It is there so the player can feel being part of demand.
+- 4.0: the player sets the price, so the exchange rate is something they find, not something they are told. There is no stated formula any more: the price that works comes from who is in the line and how much each will bear.
+- 4.0: once the line is moving the sign can change by only ₹1 for each person. Without that, the best play was a private price for everyone, which is tedious and hides the market.
+- 4.0: only five people can be seen, so knowing who comes after a piece of news is worth something.
+- 4.0: tuned with simulated players over 200 games each. The first year is survived 0% of the time by never touching the sign, 37% by holding ₹90, 81% by watching faces and drawers, and 96% by also knowing who will come. Reaching a third Diwali takes 0%, 0%, 37% and 56%.
 - The site is built from modules, and `npm run build` also writes `the-dollar-counter.html`, the whole game in one file.
 
 ## Changelog
 
 Newest first.
+
+### 4.0.0
+
+23 December 2026. A new game: you run the counter and set the price, faces answer it, a lamp must last to Diwali, and a notebook keeps what you find out. New game button. Saved games from version 3 start fresh.
 
 ### 3.0.1
 

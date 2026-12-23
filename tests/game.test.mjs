@@ -1,272 +1,202 @@
-// Playing the game: money always adds up, the target can be missed, reading the news pays,
-// every line stays short, and a saved game comes back.
+// Running the counter: money always adds up, watching the line beats standing still, learning who
+// comes beats only watching, nothing on screen explains the dollar, and a saved game comes back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAPTERS, CHAPTER_ORDER, EVENTS, NOTE, ROLES } from '../src/days.js';
+import { CALM, DAYS, EVENTS, FIRST_LINES, FIRST_YEAR, NOTE, PEOPLE, STORY } from '../src/town.js';
 import {
-  asked, buyCost, calendar, face, goalOf, missing, moods, newGame, newsOf, noteOf, orderCopy, people,
-  rateBefore, rateOf, reduce, restore, roleOf, sellPay, shortBy, whisper, won, worth,
+  FLAME, HIGHEST, LOWEST, calendar, canMove, face, fairPrice, isNew, newGame, outcome, reduce, restore, shops,
 } from '../src/game.js';
-import { NEWS } from '../src/pictures.js';
-import { BOTS } from './bots.mjs';
+import { inr, usd } from '../src/format.js';
+import { ITEMS, NEWS, SHOPS } from '../src/pictures.js';
+import { BOTS, playYear } from './bots.mjs';
 
 const act = (state, type, more = {}) => reduce(state, { type, ...more });
-const pastIntro = (state) => {
-  let s = state;
-  while (s.step === 'intro') s = act(s, 'beat');
-  return s;
-};
-const start = (chapter, seed = 1) => pastIntro(act(newGame(seed), 'chapter', { chapter }));
-
-/** Plays one chapter, or one festival, to its end. `seen` holds every state on the way. */
-function playOut(state, bot, seen = []) {
-  let s = state;
-  while (s.step === 'play') {
-    s = BOTS[bot](s);
-    seen.push(s);
-    s = act(s, 'sleep');
-    seen.push(s);
-  }
-  return s;
+const start = (seed = 1) => act(act(newGame(seed), 'beat'), 'beat');
+const setTo = (state, price) => act(state, 'price', { by: price - state.price });
+/** Lets everyone in the line step up, and the night pass. */
+function runDay(state) {
+  let s = act(state, 'open');
+  while (s.line.length && s.step === 'day') s = act(s, 'step');
+  return act(s, 'night');
 }
+const seeds = Array.from({ length: 100 }, (_, i) => i * 31 + 1);
 
-const middle = (numbers) => numbers.sort((a, b) => a - b)[Math.floor(numbers.length / 2)];
-const seeds = Array.from({ length: 150 }, (_, i) => i * 37 + 1);
-
-test('Meera opens her shop with ₹30,000, one customer and a calm sign', () => {
-  const game = newGame(42);
-  assert.deepEqual([game.chapter, game.step, game.day, game.rupees, game.dollars], ['meera', 'intro', 0, 30000, 0]);
-  const shop = pastIntro(game);
-  assert.equal(shop.step, 'play');
-  assert.equal(shop.orders.length, 1);
-  assert.deepEqual([shop.orders[0].dollars, rateOf(shop), rateBefore(shop)], [100, 90, 90]);
+test('Nani leaves, and the first morning has Kabir smiling and Meera frowning at her price', () => {
+  assert.ok(isNew(newGame(1)));
+  const s = start();
+  assert.deepEqual([s.step, s.day, s.price], ['day', 0, 97]);
+  assert.deepEqual(s.line.map((p) => [p.name, face(p, s.price)]), [['Kabir', 'happy'], ['Meera', 'sad']]);
+  assert.deepEqual(s.line.map((p) => face(p, 90)), ['happy', 'happy']);
+  assert.deepEqual(s.line.map((p) => face(p, 80)), ['sad', 'happy'], 'they pull opposite ways');
 });
 
-test('each buy costs the sign’s price, and makes the next dollar cost ₹1 more', () => {
-  const shop = start('meera');
-  const one = act(shop, 'buy');
-  assert.deepEqual([one.rupees, one.dollars, rateOf(one)], [21000, 100, 91]);
-  const two = act(one, 'buy');
-  assert.deepEqual([two.rupees, two.dollars, rateOf(two)], [11900, 200, 92]);
-  assert.deepEqual([people(two).wanted, people(two).offered], [8, 6]);
+test('a trade moves dollars one way and rupees the other, at the price on the sign', () => {
+  const morning = setTo(start(), 90);
+  const [kabir, meera] = morning.line;
+  const one = act(act(morning, 'open'), 'step');
+  assert.deepEqual([one.last.result, one.last.wants], ['served', false]);
+  assert.deepEqual([one.dollars, one.rupees], [morning.dollars + kabir.notes * NOTE, morning.rupees - kabir.notes * NOTE * 90]);
+  const two = act(one, 'step');
+  assert.deepEqual([two.dollars, two.rupees], [one.dollars - meera.notes * NOTE, one.rupees + meera.notes * NOTE * 90]);
+  assert.deepEqual(two.book.people, { shirts: 'brings', gold: 'wants' });
 });
 
-test('selling straight back undoes a buy, so a slip costs nothing', () => {
-  const shop = start('meera');
-  const back = act(act(shop, 'buy'), 'sell');
-  assert.deepEqual([back.rupees, back.dollars, rateOf(back)], [30000, 0, 90]);
-  const twice = act(act(act(act(shop, 'buy'), 'buy'), 'sell'), 'sell');
-  assert.equal(twice.rupees, 30000);
+test('someone who frowns leaves, and the lamp sinks; someone served feeds it', () => {
+  const s = act(start(), 'open');
+  const kabir = act(s, 'step');
+  assert.ok(kabir.flame > s.flame);
+  const meera = act(kabir, 'step');
+  assert.equal(meera.last.result, 'left');
+  assert.ok(meera.flame < kabir.flame);
+  assert.equal(meera.dollars, kabir.dollars);
+  assert.equal(meera.book.people.gold, undefined, 'the notebook only has people you traded with');
 });
 
-test('your own pull on the price fades by two people a night', () => {
-  let shop = start('meera');
-  for (let i = 0; i < 3; i++) shop = act(shop, 'buy');
-  assert.equal(rateOf(shop), 93);
-  shop = act(shop, 'sleep');
-  assert.equal(shop.push, 1);
-  assert.equal(rateBefore(shop), 93);
+test('an empty drawer turns people away, whichever drawer it is', () => {
+  const s = setTo(start(), 90);
+  const [kabir, meera] = s.line;
+  assert.equal(outcome({ ...s, dollars: 0 }, meera), 'dry');
+  assert.equal(outcome({ ...s, rupees: 0 }, kabir), 'dry');
+  assert.equal(outcome({ ...s, dollars: 0 }, kabir), 'served');
 });
 
-test('money runs out', () => {
-  let shop = start('meera');
-  for (let i = 0; i < 10; i++) shop = act(shop, 'buy');
-  assert.equal(shop.dollars, 300);
-  assert.ok(shop.rupees < buyCost(shop));
-  assert.equal(act(shop, 'buy'), shop);
+test('the sign goes anywhere in the morning, then ₹1 for each person', () => {
+  let s = setTo(start(), 85);
+  assert.equal(s.price, 85);
+  s = act(act(s, 'open'), 'step');
+  assert.equal(act(s, 'price', { by: 2 }), s);
+  s = act(s, 'price', { by: 1 });
+  assert.equal(s.price, 86);
+  assert.ok(!canMove(s));
+  assert.equal(act(s, 'price', { by: 1 }), s);
+  assert.ok(canMove(act(s, 'step')));
+  assert.equal(setTo(start(), 500).price, HIGHEST);
+  assert.equal(setTo(start(), 1).price, LOWEST);
 });
 
-test('Meera’s customer is served from dollars in hand, and pays in rupees', () => {
-  const shop = start('meera');
-  const [order] = shop.orders;
-  assert.equal(missing(shop, order), 100);
-  assert.equal(act(shop, 'serve', { id: order.id }), shop, 'nothing happens without the dollars');
-  const sold = act(act(shop, 'buy'), 'serve', { id: order.id });
-  assert.deepEqual([sold.dollars, sold.rupees, sold.orders.length], [0, 21000 + order.rupees, 0]);
+test('a dear dollar grows Kabir’s shop and shrinks Meera’s, and a cheap one the reverse', () => {
+  const base = start();
+  assert.deepEqual(shops(base), { meera: 2, kabir: 2 });
+  assert.deepEqual(shops({ ...base, trend: 98 }), { meera: 0, kabir: 4 });
+  assert.deepEqual(shops({ ...base, trend: 82 }), { meera: 4, kabir: 0 });
 });
 
-test('Kabir pays to make shirts, and the dollars land two days later', () => {
-  const shop = start('kabir');
-  const [order] = shop.orders;
-  const sent = act(shop, 'serve', { id: order.id });
-  assert.deepEqual([sent.rupees, sent.dollars, sent.due], [30000 - order.rupees, 0, [{ dollars: order.dollars, days: 2 }]]);
-  const tomorrow = act(sent, 'sleep');
-  assert.equal(tomorrow.dollars, 0);
-  const landed = act(tomorrow, 'sleep');
-  assert.deepEqual([landed.dollars, landed.due], [order.dollars, []]);
-  const sold = act(landed, 'sell');
-  assert.equal(sold.rupees, landed.rupees + sellPay(landed));
-});
-
-test('a smile can be asked for more, a frown can’t, and one ask too many sends them off', () => {
-  const shop = start('meera');
-  const patient = { ...shop, orders: [{ ...shop.orders[0], rupees: 9700, limit: 2 }] };
-  const { id } = patient.orders[0];
-  assert.equal(face(patient.orders[0]), 'happy');
-  const once = act(patient, 'ask', { id });
-  assert.deepEqual([once.orders[0].rupees, face(once.orders[0])], [10200, 'flat']);
-  const twice = act(once, 'ask', { id });
-  assert.equal(face(twice.orders[0]), 'sad');
-  assert.deepEqual(act(twice, 'ask', { id }).orders, [], 'they walk off');
-  assert.equal(face({ limit: 0, asks: 0, rupees: 9800 }), 'flat', 'some hide it');
-  assert.equal(asked(start('kabir'), start('kabir').orders[0]).dollars, 105);
-});
-
-test('customers who wait too long leave', () => {
-  let shop = start('meera');
-  const [{ id, left }] = shop.orders;
-  for (let i = 0; i < left; i++) shop = act(shop, 'sleep');
-  assert.ok(!shop.orders.some((o) => o.id === id));
-});
-
-test('news reaches the counter over the next days, then fades', () => {
-  let shop = start('meera'); // Its first story: a scare breaks on the second day.
-  const rates = [rateOf(shop)];
-  for (let i = 0; i < 3; i++) { shop = act(shop, 'sleep'); rates.push(rateOf(shop)); }
-  assert.equal(calendar(shop).news[1], 'scare');
-  assert.deepEqual(rates, [90, 90, 95, 98]);
-});
-
-test('doing nothing misses every target', () => {
-  for (const id of CHAPTER_ORDER) {
-    const end = playOut(start(id), 'idle');
-    assert.deepEqual([end.step, end.rupees, won(end)], ['end', ROLES[roleOf(end)].rupees, false], id);
-  }
-});
-
-test('the first time round, taking every customer usually falls short and reading the news usually gets there', () => {
-  for (const id of ['meera', 'kabir']) {
-    const share = (bot) => seeds.filter((seed) => won(playOut(start(id, seed), bot))).length / seeds.length;
-    assert.ok(share('simple') < 0.5, `${id}, simple: ${share('simple')}`);
-    assert.ok(share('reader') > 0.6, `${id}, reader: ${share('reader')}`);
-  }
-});
-
-test('with new news, reading it still beats not reading it', () => {
-  for (const id of ['meera', 'kabir']) {
-    const again = (bot) => middle(seeds.map((seed) => playOut({ ...start(id, seed), tries: { [id]: 1 } }, bot).rupees));
-    assert.ok(again('reader') > again('simple'), `${id}: ${again('reader')} against ${again('simple')}`);
-  }
-});
-
-test('every rupee is accounted for at the festival', () => {
-  const last = { ...start('kabir'), day: CHAPTERS.kabir.days - 1, rates: Array(9).fill(90), dollars: 200, due: [{ dollars: 100, days: 2 }] };
-  const end = act(last, 'sleep');
-  assert.deepEqual([end.step, end.dollars, end.due, end.orders], ['end', 0, [], []]);
-  assert.equal(end.rupees, 30000 + 300 * (rateOf(end) - 1));
-  assert.equal(end.best.kabir, end.rupees);
-  assert.equal(worth(end), end.rupees);
-});
-
-test('missing the target tries the story again with new news; meeting it moves on', () => {
-  const lost = playOut(start('meera'), 'idle');
-  assert.equal(shortBy(lost), '₹15,000 short of the goal.');
-  const again = act(lost, 'next');
-  assert.deepEqual([again.chapter, again.step, again.rupees, again.tries], ['meera', 'play', 30000, { meera: 1 }]);
-  assert.notDeepEqual(calendar(again).news, CHAPTERS.meera.news);
-  const met = act({ ...lost, rupees: goalOf(lost) }, 'next');
-  assert.deepEqual([met.chapter, met.step], ['kabir', 'intro']);
-});
-
-test('leaving a story halfway doesn’t use up its first news', () => {
-  const left = act(act(start('meera'), 'sleep'), 'chapter', { chapter: 'kabir' });
-  const back = act(left, 'chapter', { chapter: 'meera' });
-  assert.deepEqual(calendar(back).news, CHAPTERS.meera.news);
-});
-
-test('“Any day” raises the target each festival and swaps shops, until one is missed', () => {
-  let s = start('anyday');
-  assert.deepEqual([goalOf(s), roleOf(s)], [38000, 'importer']);
-  const end = playOut(s, 'idle');
-  s = act({ ...end, rupees: 40000 }, 'next');
-  assert.deepEqual([goalOf(s), roleOf(s), s.round, s.step], [39500, 'exporter', 1, 'play']);
-  const over = act(playOut(s, 'idle'), 'next');
-  assert.deepEqual([over.round, over.step], [0, 'play']);
-});
-
-test('the news deals no story twice, and rumours are more often right than wrong', () => {
-  let [right, wrong] = [0, 0];
-  for (const seed of seeds) {
-    const { news, rumours } = calendar({ ...start('anyday', seed) });
-    const told = news.filter(Boolean);
-    assert.equal(new Set(told).size, told.length);
-    rumours.forEach((key, d) => { if (key) news[d + 1] === key ? right++ : wrong++; });
-  }
-  const share = right / (right + wrong);
-  assert.ok(share > 0.5 && share < 0.85, String(share));
-});
-
-test('no line asks more than eight words of the player', () => {
-  const lines = Object.values(EVENTS).flatMap((e) => [e.news, `They whisper of ${e.rumour}.`]);
-  for (const id of CHAPTER_ORDER) {
-    const { title, intro, won: glad, lost, next } = CHAPTERS[id];
-    lines.push(title, glad, lost, next, ...intro.map((b) => b.line));
-    const seen = [start(id), act(start(id), 'buy')];
-    for (const bot of Object.keys(BOTS)) playOut(start(id), bot, seen);
-    for (const s of seen) {
-      lines.push(newsOf(s).text ?? '', whisper(s), noteOf(s, id), shortBy(s));
-      for (const order of s.orders) {
-        const { short, ...copy } = orderCopy(s, order);
-        lines.push(...Object.values(copy));
+test('news moves the fair price the way it does in the world', () => {
+  const quiet = { ...start(), year: 1, day: 5 };
+  const with_ = (key) => {
+    // Finds a dealt year with only this news in reach of its day.
+    for (let seed = 0; seed < 5000; seed++) {
+      const s = { ...quiet, seed };
+      const news = calendar(s);
+      for (let d = 1; d < DAYS - 1; d++) {
+        if (news[d] === key && !news[d - 1] && !news[d - 2] && !news[d + 1]) return fairPrice({ ...s, day: d + 1 });
       }
     }
+    return assert.fail(`${key} never comes alone`);
+  };
+  const calm = with_('cricket');
+  for (const key of ['scare', 'oilUp', 'wedding', 'phoneAbroad', 'noRain', 'tariff', 'emptyCart', 'storm']) assert.ok(with_(key) > calm, `${key} makes dollars dear`);
+  for (const key of ['oilDown', 'shirts', 'harvest', 'coders', 'tourists', 'shares']) assert.ok(with_(key) < calm, `${key} makes dollars cheap`);
+});
+
+test('a price held far from the fair one draws the men in hats, and they go when it moves back', () => {
+  let s = { ...start(), day: 3, prices: [90, 90, 90], price: 74, dollars: 5000, flame: FLAME };
+  s = runDay(s);
+  assert.equal(s.hats, 1);
+  const [hat] = s.line.filter((p) => p.who === 'hat');
+  assert.equal(hat.wants, true, 'they come for dollars that are too cheap');
+  assert.equal(face(hat, fairPrice(s)), 'sad');
+  const back = runDay(setTo({ ...s, flame: FLAME }, fairPrice(s)));
+  assert.equal(back.hats, 0);
+});
+
+test('the lamp going out ends the year; try again starts the same year, and keeps the notebook', () => {
+  let s = { ...setTo(start(), 97), flame: 1 };
+  s = act(act(act(s, 'open'), 'step'), 'step');
+  s = s.step === 'out' ? s : act(act({ ...start(), flame: 1, line: [start().line[1]] }, 'open'), 'step');
+  assert.deepEqual([s.step, s.flame], ['out', 0]);
+  const again = act({ ...s, book: { people: { gold: 'wants' }, news: {} } }, 'next');
+  assert.deepEqual([again.step, again.year, again.day], ['day', 0, 0]);
+  assert.deepEqual(again.book.people, { gold: 'wants' });
+});
+
+test('Diwali leads to another year, and a new game forgets everything', () => {
+  const end = seeds.map((seed) => playYear(newGame(seed), 'knower')).find((s) => s.step === 'diwali');
+  assert.deepEqual([end.best, end.day], [1, DAYS]);
+  const next = act(end, 'next');
+  assert.deepEqual([next.year, next.step, next.day], [1, 'day', 0]);
+  assert.notDeepEqual(calendar(next), FIRST_YEAR);
+  assert.ok(isNew(act(next, 'new')));
+});
+
+test('standing still loses, watching the line does better, and knowing who comes does best', () => {
+  const share = (bot) => seeds.filter((seed) => playYear(newGame(seed), bot).step === 'diwali').length / seeds.length;
+  const [still, fixed, keeper, knower] = ['still', 'fixed', 'keeper', 'knower'].map(share);
+  assert.equal(still, 0);
+  assert.ok(fixed < 0.5, `one good price all year: ${fixed}`);
+  assert.ok(keeper > fixed + 0.2, `watching: ${keeper}`);
+  assert.ok(knower > keeper + 0.05, `knowing: ${knower}`);
+});
+
+test('nothing on screen explains the dollar, and no line is over eight words', () => {
+  const lines = [...STORY.intro, STORY.diwali, STORY.out, ...Object.values(EVENTS).map((e) => e.line)];
+  assert.deepEqual(lines.filter((line) => /dollar|rupee|abroad|price|\$|₹/i.test(line)), []);
+  assert.deepEqual(lines.filter((line) => line.split(/\s+/).length > 8), []);
+});
+
+test('the notebook holds the price from before each piece of news and two days after', () => {
+  let s = start();
+  for (const price of [91, 92, 94, 96, 97]) s = runDay({ ...setTo(s, price), flame: FLAME, dollars: 5000, rupees: 500000 });
+  assert.equal(FIRST_YEAR[2], 'wedding');
+  assert.deepEqual(s.book.news.wedding, { from: 92, to: 97 });
+});
+
+test('everything that can come or happen is drawn', () => {
+  for (const who of Object.keys(PEOPLE)) assert.ok(who === 'hat' || ITEMS[who], who);
+  for (const key of Object.keys(EVENTS)) {
+    assert.ok(NEWS[key], key);
+    for (const who of Object.keys(EVENTS[key].sends)) assert.ok(PEOPLE[who], who);
   }
-  assert.deepEqual([...new Set(lines)].filter((line) => line.split(/\s+/).length > 8), []);
-});
-
-test('an introduction that names a target names the real one', () => {
-  for (const id of ['meera', 'kabir']) {
-    const goal = `₹${CHAPTERS[id].goal.toLocaleString('en-IN')}`;
-    assert.ok(CHAPTERS[id].intro.some(({ line }) => line.includes(goal)), id);
-  }
-});
-
-test('the first day’s hints follow what you have done', () => {
-  let s = start('meera');
-  assert.equal(whisper(s), 'They want gold. Buy $100 for it.');
-  s = act(s, 'buy');
-  assert.equal(whisper(s), 'Now tap your customer.');
-  s = act(s, 'serve', { id: s.orders[0].id });
-  assert.equal(whisper(s), 'Now end the day.');
-});
-
-test('every picture the news names is drawn, and scripts name real news', () => {
-  for (const [key, event] of Object.entries(EVENTS)) assert.ok(NEWS[event.art], `${key} names ${event.art}`);
-  for (const { art, days, news = [], rumours = [] } of Object.values(CHAPTERS)) {
-    assert.ok(NEWS[art], art);
-    for (const list of [news, rumours]) assert.ok(list.length === 0 || list.length === days);
-    for (const key of [...news, ...rumours].filter(Boolean)) assert.ok(EVENTS[key], key);
-  }
-});
-
-test('Meera smiles at a cheap dollar and Kabir at a dear one', () => {
-  const shop = start('meera');
-  assert.deepEqual(moods(shop), { importer: 'flat', exporter: 'flat' });
-  assert.deepEqual(moods({ ...shop, push: 5 }), { importer: 'sad', exporter: 'happy' });
-  assert.deepEqual(moods({ ...shop, push: -5 }), { importer: 'happy', exporter: 'sad' });
+  for (const key of FIRST_YEAR.filter(Boolean)) assert.ok(EVENTS[key], key);
+  for (const { who } of FIRST_LINES.flat()) assert.ok(PEOPLE[who], who);
+  assert.equal(FIRST_YEAR.length, DAYS);
+  assert.equal(CALM, 90);
+  assert.deepEqual([SHOPS.meera.length, SHOPS.kabir.length], [5, 5]);
 });
 
 test('moves that make no sense change nothing', () => {
   const intro = newGame(1);
-  for (const type of ['buy', 'sell', 'serve', 'ask', 'sleep', 'next']) assert.equal(act(intro, type, { id: 0 }), intro, type);
-  const shop = pastIntro(intro);
-  for (const type of ['beat', 'sell', 'next']) assert.equal(act(shop, type), shop, type);
-  for (const type of ['serve', 'ask']) assert.equal(act(shop, type, { id: 99 }), shop, type);
-  assert.throws(() => act(shop, 'dance'));
+  for (const type of ['open', 'close', 'step', 'night', 'next']) assert.equal(act(intro, type), intro, type);
+  assert.equal(act(intro, 'price', { by: 1 }), intro);
+  const s = start();
+  for (const type of ['beat', 'close', 'step', 'night', 'next']) assert.equal(act(s, type), s, type);
+  assert.equal(act(s, 'price', { by: 0.5 }), s);
+  assert.throws(() => act(s, 'dance'));
 });
 
-test('a saved game comes back exactly, and a broken one is set aside', () => {
-  const seen = [newGame(3), act(newGame(3), 'beat'), act(start('meera'), 'buy')];
-  for (const id of CHAPTER_ORDER) playOut(start(id), 'reader', seen);
-  for (const state of seen) assert.deepEqual(restore(JSON.stringify(state)), state);
+test('a saved game comes back, and a broken one is set aside', () => {
+  const seen = [newGame(3), act(newGame(3), 'beat')];
+  for (const bot of Object.keys(BOTS)) {
+    let s = newGame(9);
+    for (let y = 0; y < 2; y++) {
+      s = playYear(s, bot, (now) => seen.push(now));
+      seen.push(s);
+      s = act(s, 'next');
+    }
+  }
+  for (const state of seen) assert.deepEqual(restore(JSON.stringify(state)), { ...state, open: false });
   const good = seen.find((s) => s.day === 3);
   for (const broken of [
-    'not json', 'null', '[]',
-    { ...good, chapter: 'nobody' }, { ...good, day: 99 }, { ...good, day: -1 }, { ...good, step: 'later' },
-    { ...good, rupees: 'lots' }, { ...good, dollars: -NOTE }, { ...good, push: 1.5 }, { ...good, orders: [{}] },
-    { ...good, due: null }, { ...good, rates: [90] }, { ...good, best: { nobody: 1 } }, { ...good, step: 'end' },
-    { ...good, step: 'intro', beat: 40 },
+    'not json', 'null', '[]', { ...good, step: 'later' }, { ...good, day: 99 }, { ...good, day: -1 }, { ...good, price: 9 },
+    { ...good, flame: 99 }, { ...good, rupees: 'lots' }, { ...good, line: [{}] }, { ...good, prices: [] }, { ...good, book: null },
+    { ...good, book: { people: { nobody: 'wants' }, news: {} } }, { ...good, book: { people: {}, news: { nothing: {} } } },
+    { ...good, step: 'intro', beat: 9 }, { ...good, open: 1 },
   ]) {
-    assert.equal(restore(typeof broken === 'string' ? broken : JSON.stringify(broken)), null, JSON.stringify(broken));
+    assert.equal(restore(typeof broken === 'string' ? broken : JSON.stringify(broken)), null, JSON.stringify(broken).slice(0, 80));
   }
+});
+
+test('amounts read the Indian way in rupees and the American way in dollars', () => {
+  assert.equal(inr(180000), '₹1,80,000');
+  assert.equal(usd(1000), '$1,000');
 });

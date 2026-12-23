@@ -2,12 +2,12 @@
 
 ## The feel
 
-A picture book left open on the desk at night. Ink lines on warm paper, a little watercolour under each drawing, and handwriting for every word. Nothing flashes and nothing hurries: a day lasts until the player ends it. The player learns by running a shop at the counter, where every trade, theirs included, moves the sign.
+A picture book left open on the desk at night. Ink lines on warm paper, a little watercolour under each drawing, and handwriting for every word. Nothing flashes and nothing hurries: a day lasts until the player ends it. The player learns by setting a price and watching who smiles.
 
 ## Brand slot
 
 - **Name:** The Dollar Counter
-- **Idea:** everything happens at one counter. People who want dollars queue on the left, people who have dollars on the right, and the sign above the clerk says what $1 costs.
+- **Idea:** everything happens at one counter, and the price on its sign is yours.
 - **Themes:** `light` (paper by day) and `dark` (the same page by lamplight). The game follows the device's setting, and there is no switch.
 - **Font:** Kalam, a handwriting face by the Indian Type Foundry, under the SIL Open Font License (`fonts/OFL.txt`). Cut down to Latin and the ₹ sign.
 - **Icon:** the rupee coin from the game, smiling.
@@ -32,15 +32,15 @@ Components use the tokens at the top of `styles.css` and never a literal colour.
 | `--wood`, `--card`, `--dark` | The desk, the sign, and windows |
 | `--dusk` | The veil that falls when a night passes |
 
-Ink reads at least 3:1 on every wash and text at least 4.5:1 on paper, checked by `npm run check`. Colour is never the only signal: the sign always says “rupee weaker”, “stronger” or “the same”, the coin shrinks or grows, and faces frown or smile.
+Ink reads at least 3:1 on every wash and text at least 4.5:1 on paper, checked by `npm run check`. Colour is never the only signal: faces frown or smile, the coin and the shops change size, and the drawers show their sums.
 
 ## Copy rules
 
 1. At most eight words at a time. The tests check every line the game can show.
-2. The sign always reads “$1 = ₹95” with the rupee’s direction in words under it.
-3. Never “wrong”, “incorrect” or “failed”. A missed goal reads as “Diwali came too soon” and how much more was needed.
+2. The sign reads “$1” over “₹95”, and nothing else. The coin on the desk shrinks as a dollar gets dearer.
+3. Never “wrong”, “incorrect” or “failed”. News says what happened, never what follows from it.
 4. Sentence case, Indian number format for rupees.
-5. A button says what happens: “Buy $100”, “Go on”, “End the day”.
+5. A button says what happens: “Open”, “Pause”, “Another year”.
 
 ## Motion
 
@@ -49,32 +49,33 @@ Only transform and opacity are animated. Nothing waits for an animation: the num
 | Moment | What moves | Time |
 | --- | --- | --- |
 | News arrives | The slip drops in and fades up | 320 ms |
-| A night passes (between days) | Sun sets, moon crosses, a dusk veil | 700 ms |
-| Someone joins or leaves | Walks in from the side with a bob | 700 ms each, 70 ms apart |
-| The sign changes | The price pops once | 320 ms |
-| A trade | Rupees cross the counter one way and dollars the other | 420 ms |
-| Money changes | The number pops once | 280 ms |
-| A customer is served | The lead hops twice | 920 ms |
-| A customer arrives or goes | Their card rises in, or leaves a word if it was not served (“Walked off.”) | 320 ms, 1.1 s |
-| Something is missing | The button that gets it shakes once | 260 ms |
-| Something new in the scene | Fades in | 600 ms |
+| The sign changes | Every face, the coin and the trail of suns | At once |
+| The line moves | One person at the counter | 650 ms each |
+| A trade | Their note crosses one way and yours the other | 480 ms |
+| Someone leaves | Past the counter if served, back the way they came if not | 460 ms |
+| The lamp | The flame grows or sinks | 420 ms |
+| A shop changes size | Fades from one drawing to the next | 700 ms |
+| A night passes | Sun sets, moon crosses, a dusk veil | 800 ms |
 | Pressing | Scale to 0.97, springs back on release | 360 ms |
 
 With reduced motion on, everything jumps to its end and the lines stop breathing.
 
 ## Layout
 
-One page that never scrolls. The home screen has the name, Meera and Kabir standing in the town, and the three chapters as slips of paper. In a chapter the header (money and goal, the days as small suns, the house that goes home) sits at the top, the news slip under it (none on a day with nothing to say), the shop at the bottom, and the scene fills the space between. The shop is a row of up to three customers over a row of three buttons: sell, buy, end the day. On a wide screen the scene keeps its size and shows more of the town on either side. On a phone held sideways the scene takes the left half and the words and buttons the right.
+One page that never scrolls. The days, the notebook and the way home sit at the top, the news slip under them, and the counter's panel at the bottom: the sign with − and + on it, the rupee drawer on its left, the dollar drawer on its right, and Open under all three. The scene fills the space between. On a phone held sideways the scene takes the left and the rest the right. Only the notebook scrolls.
 
-## Pacing
+## Finding out
 
-A chapter opens with two lines: who this is, and what they need by Diwali. Then the shop opens and stays open. The first day has one customer and no “Ask”; the first news comes on day 2. On the first try the whisper under the news gives a few hints, and after that only rumours. The other lead walks in when a goal is met.
+Nothing is explained. This is what there is to find, and where it shows:
 
-## The shop
-
-- **The sign is everyone.** Each $100 you buy adds a person who wants dollars and the sign goes up ₹1. Each $100 you sell does the reverse. Your pull fades by two people a night.
-- **News takes nights to arrive.** It moves the sign a little the next day, fully for two days, then fades. So there is time to act on it, and a price to pay for acting late.
-- **Rumours are bets.** About seven in ten are right.
-- **Customers wait.** A card shows what they pay, what they need, and how many days they will wait. A dashed edge means something is missing, and tapping it shakes the button that gets it.
-- **Faces are the haggle.** A smile can be asked for more. A frown will walk off. A straight face might do either.
-- **The trail of suns** at the top traces the price of a dollar over the days gone by.
+| To find | Where it shows |
+| --- | --- |
+| Some people want dollars and some bring them | The notes that cross the counter, then the notebook |
+| The two groups want opposite prices | Faces, from the first morning: Kabir smiles and Meera frowns |
+| A cheap dollar runs out | The dollar drawer empties and people turn back |
+| News changes who comes | The line over the next three days, then the notebook |
+| Some people pay almost anything | Oil buyers keep smiling when others frown |
+| A dear dollar helps those who sell abroad and hurts those who buy | Kabir's shop grows, Meera's shrinks, and the line follows |
+| A price can't be held against the market | Men in hats arrive with big orders |
+| A drawer is a cushion for a shock | Serving everyone through bad news drains it |
+| Dollars get dearer over the years | Last year's price no longer works |
