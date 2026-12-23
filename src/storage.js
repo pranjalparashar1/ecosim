@@ -1,7 +1,7 @@
 // Every localStorage read and write goes through here.
 
 export const KEYS = {
-  game: 'dollarcounter.game.v1',
+  game: 'dollarcounter.game.v4',
   dev: 'dollarcounter.dev',
   dock: 'dollarcounter.dev.dock.v1',
   curtain: 'dollarcounter.curtain.v1',

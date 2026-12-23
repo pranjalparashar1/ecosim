@@ -1,71 +1,62 @@
-// Players for the tests. Each takes a state in the shop and returns it ready for the day to end.
-import { CHAPTERS, EVENTS } from '../src/days.js';
-import { calendar, face, missing, rateOf, reduce, roleOf } from '../src/game.js';
+// Players for the tests and for tuning. Each names the price they want, in the morning and as the line moves.
+// They use only what a player can see: the faces in the line, the drawers and the past.
+import { NOTE } from '../src/town.js';
+import { HIGHEST, IN_SIGHT, LOWEST, face, fairPrice, reduce } from '../src/game.js';
 
-const act = (state, type, more = {}) => reduce(state, { type, ...more });
+/** What a price would do to today's line: how many leave, and how the dollars would end up. */
+function forecast(state, price) {
+  let left = 0;
+  let { dollars, rupees } = state;
+  for (const person of state.line.slice(0, IN_SIGHT)) {
+    const size = person.notes * NOTE * (person.wants ? 1 : -1);
+    const able = dollars - size >= 0 && rupees + size * price >= 0;
+    if (face(person, price) === 'sad' || !able) { if (person.who !== 'hat') left += 1; } else {
+      dollars -= size;
+      rupees += size * price;
+    }
+  }
+  return { left, dollars: dollars / NOTE, rupees: rupees / (NOTE * price) };
+}
 
-/** Buys until `dollars` are in hand, or the money or the patience for the price runs out. */
-function stock(state, dollars, most = Infinity) {
+const best = (state, cost) => {
+  let winner = state.price;
+  let least = Infinity;
+  for (let price = LOWEST; price <= HIGHEST; price++) {
+    const c = cost(forecast(state, price), price) + Math.abs(price - state.price) * 0.001;
+    if (c < least) [least, winner] = [c, price];
+  }
+  return winner;
+};
+
+export const BOTS = {
+  /** Never touches the sign. */
+  still: (state) => state.price,
+  /** Puts the sign at ₹90 and holds it there. */
+  fixed: () => 90,
+  /** Pleases the line in front of them and never looks at the drawers. */
+  pleaser: (state) => best(state, ({ left }) => left),
+  /** Weighs the people who leave against a drawer running low. */
+  keeper: (state) => best(state, ({ left, dollars, rupees }) => left + 4 / (1 + Math.min(dollars, rupees))),
+  /** A keeper who has learned who comes after each piece of news. The fair price stands in for that knowledge. */
+  knower: (state) => {
+    const fair = fairPrice(state);
+    return best(state, ({ left, dollars, rupees }, price) => left + 4 / (1 + Math.min(dollars, rupees)) + 0.2 * Math.abs(price - fair));
+  },
+};
+
+/** Plays from a state to the end of its year. */
+export function playYear(state, bot, watch = () => {}) {
   let s = state;
-  while (s.dollars < dollars && rateOf(s) < most) {
-    const next = act(s, 'buy');
-    if (next === s) break;
-    s = next;
+  while (s.step === 'intro') s = reduce(s, { type: 'beat' });
+  while (s.step === 'day') {
+    s = reduce(s, { type: 'price', by: BOTS[bot](s) - s.price });
+    s = reduce(s, { type: 'open' });
+    watch(s);
+    while (s.line.length && s.step === 'day') {
+      s = reduce(s, { type: 'step' });
+      if (s.step === 'day') s = reduce(s, { type: 'price', by: Math.sign(BOTS[bot](s) - s.price) });
+    }
+    if (s.step === 'day') s = reduce(s, { type: 'night' });
   }
   return s;
 }
-
-/** Which way the dollar is heading, judged only from news and rumours the player has seen. */
-function outlook(state) {
-  const { news, rumours } = calendar(state);
-  const pull = (key) => (key ? (EVENTS[key].wanted ?? 0) - (EVENTS[key].offered ?? 0) : 0);
-  return pull(news[state.day]) + 0.4 * pull(news[state.day - 1]) - 0.5 * pull(news[state.day - 3])
-    - 0.5 * pull(news[state.day - 4]) + 0.5 * pull(rumours[state.day]);
-}
-
-const each = (order) => order.rupees / order.dollars;
-
-export const BOTS = {
-  /** Never trades. */
-  idle: (state) => state,
-
-  /** Takes every customer as they come, at whatever the sign says. */
-  simple(state) {
-    let s = state;
-    const buys = roleOf(s) === 'importer';
-    while (!buys && s.dollars > 0) s = act(s, 'sell');
-    for (const order of state.orders) {
-      if (buys) s = stock(s, order.dollars);
-      s = act(s, 'serve', { id: order.id });
-    }
-    return s;
-  },
-
-  /** Reads the news and the faces: stocks up before the dollar rises, waits when it is about to fall,
-      sells what is left at a peak, and asks a smiling customer for more. */
-  reader(state) {
-    let s = state;
-    const up = outlook(s);
-    for (const { id } of state.orders) {
-      for (let o = s.orders.find((x) => x.id === id); o && face(o) === 'happy'; o = s.orders.find((x) => x.id === id)) s = act(s, 'ask', { id });
-    }
-    const lastDays = s.day >= CHAPTERS[s.chapter].days - 2;
-    if (roleOf(s) === 'importer') {
-      for (const order of [...s.orders].sort((a, b) => each(b) - each(a))) {
-        if (up < -1 && order.left > 1 && s.dollars < order.dollars) continue;
-        s = stock(s, order.dollars, each(order) - 2);
-        s = act(s, 'serve', { id: order.id });
-      }
-      if (up > 1 && !lastDays) s = stock(s, s.dollars + 300, 96);
-      while (up < -2 && s.dollars > 0 && rateOf(s) > 95) s = act(s, 'sell');
-      return s;
-    }
-    for (const order of [...s.orders].sort((a, b) => each(a) - each(b))) {
-      if (each(order) > 86) continue; // The dollars may be worth less than the shirts cost.
-      while (missing(s, order) && s.dollars > 0) s = act(s, 'sell');
-      s = act(s, 'serve', { id: order.id });
-    }
-    for (let i = 0; i < 3 && s.dollars > 0 && (up < -1 || (up <= 1 && rateOf(s) >= 90)); i++) s = act(s, 'sell');
-    return s;
-  },
-};

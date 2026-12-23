@@ -1,6 +1,6 @@
 {
   "name": "the-dollar-counter",
-  "version": "3.0.1",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "description": "A little drawn game about what moves the rupee.",
