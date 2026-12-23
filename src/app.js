@@ -1,13 +1,13 @@
 // The shell: holds the game, tells the stage what to play, and shows the words and the buttons.
 
-import { CHAPTERS, CHAPTER_ORDER, NORMAL } from './days.js';
+import { CHAPTERS, CHAPTER_ORDER, NOTE } from './days.js';
 import { h, play, reduceMotion, s, toast } from './dom.js';
-import { inr } from './format.js';
+import { inr, usd } from './format.js';
 import {
-  COMMITS, HIGHEST, LOWEST, clerkSays, crowdAt, moods, newGame, offerCopy, outcome, playing, reduce, restore, shows, today,
+  COMMITS, buyCost, endCopy, face, goalOf, moods, newGame, newsOf, noteOf, orderCopy, people, rateBefore, rateOf,
+  reduce, restore, roleOf, sellPay, sellSize, whisper, won,
 } from './game.js';
-import { rateFor } from './market.js';
-import { NEWS, POT } from './pictures.js';
+import { CUSTOMERS, FACE, NEWS, POT } from './pictures.js';
 import { trackPresses } from './press.js';
 import { line, traceAll } from './sketch.js';
 import { createStage, draw, startBreathing } from './stage.js';
@@ -15,7 +15,7 @@ import { KEYS, onStorageFail, read, write } from './storage.js';
 import { startUpdates } from './updates.js';
 import { BUILD, ONE_FILE, VERSION } from './version.js';
 
-const APP = { version: VERSION, build: BUILD, lastError: null, dev: null, busy: false, log: () => {} };
+const APP = { version: VERSION, build: BUILD, lastError: null, dev: null, log: () => {} };
 window.APP = APP;
 
 /* ---------- Error net ---------- */
@@ -41,7 +41,7 @@ function commit(action) {
   }
   const next = reduce(state, action);
   if (next === state) return false;
-  APP.log(`${action.type} ${action.choice ?? action.chapter ?? ''} at ${state.chapter} ${state.step} ${state.day + 1}`);
+  APP.log(`${action.type} ${action.id ?? action.chapter ?? ''} at ${state.chapter} ${state.step} ${state.day + 1}`);
   state = next;
   write(KEYS.game, JSON.stringify(state));
   return true;
@@ -53,10 +53,12 @@ const root = document.getElementById('app');
 const stage = createStage();
 const potCoin = s('circle', { class: 'pot-coin', cx: 26, cy: 14, r: 5 });
 const pot = s('svg', { class: 'pot', viewBox: '0 0 52 52', 'aria-hidden': 'true' }, potCoin, draw(POT));
-const savedText = h('span', { class: 'saved' });
-const tally = s('svg', { class: 'tally', viewBox: '0 0 130 26', role: 'img' });
-const purse = h('div', { class: 'purse', 'data-part': 'purse' }, pot, savedText, tally);
-const title = h('h1', { class: 'title' });
+const cash = h('b', { class: 'cash' });
+const goal = h('span', { class: 'faint' });
+const dollars = h('b', { class: 'dollars' });
+const coming = h('span', { class: 'faint' });
+const purse = h('div', { class: 'purse', 'data-part': 'purse' }, pot, h('div', {}, cash, goal), h('div', { class: 'held' }, dollars, coming));
+const path = s('svg', { class: 'path', viewBox: '0 0 200 32', role: 'img', 'data-part': 'days' });
 const news = h('section', { class: 'news', 'data-part': 'news', 'aria-live': 'polite' });
 const acts = h('section', { class: 'acts', 'data-part': 'actions', 'aria-live': 'polite' });
 const chapterList = h('nav', { class: 'chapters', 'aria-label': 'Chapters' });
@@ -72,66 +74,96 @@ const houseIcon = { wash: [], ink: [line([5, 14], [14, 6], [23, 14]), line([8, 1
 
 root.append(
   stage.svg,
-  h('header', { class: 'top' }, purse, title,
+  h('header', { class: 'top' }, purse, path,
     h('button', { class: 'go-home', type: 'button', 'data-part': 'home', 'data-press': true, 'aria-label': 'Home', onclick: goHome },
       s('svg', { viewBox: '0 0 28 28', 'aria-hidden': 'true' }, draw(houseIcon)))),
   news, acts, home);
 
+const onItsSide = matchMedia('(max-height: 480px) and (orientation: landscape)');
+
+/** Gives the scene whatever room the words and buttons leave. */
 function fit() {
-  const onHome = root.dataset.view === 'home';
-  stage.fit({
-    width: innerWidth,
-    height: innerHeight,
-    top: onHome ? tagline.getBoundingClientRect().bottom : news.offsetTop + news.offsetHeight,
-    bottom: onHome ? chapterList.getBoundingClientRect().top : acts.offsetTop,
-  });
+  const screen = { width: innerWidth, height: innerHeight };
+  const box = { left: 0, right: innerWidth };
+  if (root.dataset.view === 'home') {
+    stage.fit({ ...box, top: tagline.getBoundingClientRect().bottom, bottom: chapterList.getBoundingClientRect().top }, screen);
+  } else if (onItsSide.matches) {
+    stage.fit({ left: 0, right: acts.offsetLeft, top: news.offsetTop, bottom: innerHeight }, screen);
+  } else {
+    stage.fit({ ...box, top: news.offsetTop + news.offsetHeight, bottom: acts.offsetTop }, screen);
+  }
 }
 window.addEventListener('resize', fit);
 
-/** Good calls in a row, as tally marks: four strokes and one across. */
-function drawTally(n) {
-  const marks = Array.from({ length: Math.min(n, 25) }, (_, i) => {
-    const x = 6 + Math.floor(i / 5) * 25;
-    return i % 5 === 4 ? line([x - 3, 19], [x + 17, 6]) : line([x + (i % 5) * 4.5, 4], [x + (i % 5) * 4.5, 22]);
-  });
-  tally.replaceChildren(s('path', { class: 'ink', d: traceAll(marks, 11) }));
-  tally.setAttribute('aria-label', `${n} good calls in a row`);
+const EASE_OUT = 'cubic-bezier(0.25, 0.6, 0.3, 1)';
+
+/** Sets a number, and pops it if it changed. */
+function tell(el, text, still) {
+  if (el.textContent === text) return;
+  el.textContent = text;
+  if (!still) play(el, [{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 280, easing: EASE_OUT });
 }
 
-function drawTop() {
-  title.textContent = CHAPTERS[state.chapter].title;
-  const endless = state.chapter === 'anyday';
-  purse.dataset.shows = endless ? 'tally' : 'pot';
-  purse.style.visibility = state.step === 'intro' ? 'hidden' : '';
-  if (endless) drawTally(state.run);
-  else savedText.textContent = inr(state.saved);
+/** The days to the festival, as a line of small suns. The days gone by sit as high as their dollar was dear. */
+function drawPath() {
+  const { days } = CHAPTERS[state.chapter];
+  const x = (d) => 8 + (d * 184) / (days - 1);
+  const y = (rate) => Math.min(28, Math.max(4, 16 - (rate - 90) * 1.1));
+  const known = [...state.rates, ...(state.step === 'play' ? [rateOf(state)] : [])].map((rate, d) => [x(d), y(rate)]);
+  const trail = known.length > 1 && s('path', { class: 'ink', d: traceAll([line(...known)], 5, 0.3) });
+  const suns = Array.from({ length: days }, (_, d) => {
+    const today = d === state.day;
+    const [cx, cy] = known[d] ?? [x(d), 16];
+    return s('circle', { class: today ? 'sun-today' : d < state.day ? 'sun-gone' : 'sun-ahead', cx, cy, r: today ? 5 : 2.6 });
+  });
+  path.replaceChildren(...[trail, ...suns].filter(Boolean));
+  path.setAttribute('aria-label', `Day ${Math.min(days, state.day + 1)} of ${days}`);
+}
+
+function drawTop(still) {
+  purse.style.visibility = path.style.visibility = state.step === 'intro' ? 'hidden' : '';
+  tell(cash, inr(state.rupees), still);
+  goal.textContent = `of ${inr(goalOf(state))}`;
+  const due = state.due.reduce((sum, d) => sum + d.dollars, 0);
+  tell(dollars, usd(state.dollars), still);
+  coming.textContent = due ? `+${usd(due)} soon` : 'in hand';
+  drawPath();
 }
 
 /* ---------- Buttons ---------- */
 
-const GUARD = 250; // A tap that ended one step must not also start the next.
+const GUARD = 300; // A tap that ended a day or a step must not also end the next.
 let shownAt = 0;
 
+/** A slip of paper that moves the game on. */
 function button(label, { part, onpick, className = 'choice', ...rest }) {
   return h('button', {
     class: className, type: 'button', 'data-part': part, 'data-press': true, ...rest,
     onclick: () => {
-      if (APP.busy || performance.now() - shownAt < GUARD) return;
-      navigator.vibrate?.(10);
-      onpick().catch(caught);
+      if (performance.now() - shownAt < GUARD) return;
+      shownAt = performance.now();
+      onpick();
     },
   }, label);
 }
 
 const appear = (el, distance = 10) =>
-  play(el, [{ opacity: 0, transform: `translateY(${distance}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.25, 0.6, 0.3, 1)' });
+  play(el, [{ opacity: 0, transform: `translateY(${distance}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE_OUT });
 
-function showNews(text, art) {
-  const slip = h('div', { class: 'slip' },
-    art && s('svg', { viewBox: '0 0 80 80', 'aria-hidden': 'true' }, draw(NEWS[art], 21)),
-    h('p', {}, text));
-  news.replaceChildren(slip);
-  return appear(slip, -14);
+function showNews(text, art, small = '') {
+  const said = `${text}${small}`;
+  if (news.dataset.said === said) return;
+  // The small line can change by itself, and then the slip stays where it is.
+  if (small && news.dataset.said?.startsWith(text) && news.querySelector('.whisper')) {
+    news.querySelector('.whisper').textContent = small;
+  } else {
+    const slip = h('div', { class: 'slip' },
+      art && s('svg', { viewBox: '0 0 80 80', 'aria-hidden': 'true' }, draw(NEWS[art], 21)),
+      h('div', {}, h('p', {}, text), h('p', { class: 'whisper' }, small)));
+    news.replaceChildren(slip);
+    appear(slip, -12);
+  }
+  news.dataset.said = said;
 }
 
 function showActs(...content) {
@@ -141,181 +173,155 @@ function showActs(...content) {
   content.at(-1)?.focus?.({ preventScroll: true });
 }
 
-/* ---------- Each step ---------- */
+/* ---------- The shop: always open, never waiting for the drawing ---------- */
 
-function showBeat() {
-  const { line: words } = CHAPTERS[state.chapter].intro[state.beat];
-  showNews(words);
-  showActs(button('Go on', { part: 'next', onpick: goOn }));
+const SLOTS = 3;
+const FAREWELL = 1100;
+const slots = Array.from({ length: SLOTS }, () => ({ el: h('div', { class: 'slot' }), id: null }));
+
+function trade({ part }, label) {
+  const sum = h('span', { class: 'faint' });
+  const el = h('button', { class: 'choice', type: 'button', 'data-part': part, 'data-press': true, onclick: () => act({ type: part }) }, label, sum);
+  return { el, sum };
+}
+const sellWord = h('span');
+const buy = trade({ part: 'buy' }, h('span', {}, `Buy ${usd(NOTE)}`));
+const sell = trade({ part: 'sell' }, sellWord);
+const endDay = button('End the day', { part: 'sleep', className: 'choice sleep', onpick: () => act({ type: 'sleep' }) });
+const shop = h('div', { class: 'shop' },
+  h('div', { class: 'slots', 'data-part': 'customers' }, slots.map(({ el }) => el)),
+  h('div', { class: 'trades' }, sell.el, buy.el, endDay));
+
+/** A customer: their face and offer, which you tap to take, and a way to ask for more. */
+function customerCard(order) {
+  const { id } = order;
+  const faces = Object.fromEntries(Object.entries(FACE).map(([mood, picture]) => [mood, draw(picture, id)]));
+  const parts = { gives: h('b'), needs: h('span'), stays: h('span', { class: 'faint' }) };
+  const serve = h('button', { class: 'serve', type: 'button', 'data-part': 'customer', 'data-id': id, 'data-press': true, onclick: () => act({ type: 'serve', id }) },
+    s('svg', { class: 'face', viewBox: '-14 -59 28 33', 'aria-hidden': 'true' }, draw(CUSTOMERS[id % CUSTOMERS.length], id), Object.values(faces)),
+    Object.values(parts));
+  const ask = h('button', { class: 'ask', type: 'button', 'data-part': 'ask', 'data-press': true, onclick: () => act({ type: 'ask', id }) });
+  return { el: h('div', { class: 'card' }, serve, ask), faces, parts, serve, ask };
 }
 
-/** The clerk's words, then − and + either side of your price, and the button that offers it. */
-function haggler(day) {
-  let price = day.start;
-  const each = h('span', { class: 'count' });
-  const sum = h('span', { class: 'sum' });
-  const go = button('', { part: 'offer', onpick: () => offer(price) });
-  const step = ({ by, label, part }) => h('button', {
-    class: 'step', type: 'button', 'data-part': part, 'data-press': true, 'aria-label': label,
-    onclick: () => { price = Math.min(HIGHEST, Math.max(LOWEST, price + by)); render(); },
-  }, by < 0 ? '−' : '+');
-  const less = step({ by: -1, label: 'One rupee less', part: 'less' });
-  const more = step({ by: 1, label: 'One rupee more', part: 'more' });
-  function render() {
-    const copy = offerCopy(day, price);
-    each.textContent = copy.price;
-    sum.textContent = copy.sum;
-    go.textContent = copy.action;
-    less.disabled = price === LOWEST;
-    more.disabled = price === HIGHEST;
+function drawCustomers(action) {
+  const waiting = new Set(state.orders.map((o) => o.id));
+  for (const slot of slots) {
+    if (slot.id === null || waiting.has(slot.id)) continue;
+    slot.id = null;
+    const bye = action.type === 'serve' ? 'Thank you!' : action.type === 'ask' ? 'Walked off.' : 'Gave up waiting.';
+    const note = h('p', { class: 'bye' }, bye);
+    slot.el.replaceChildren(note);
+    appear(note, 6);
+    setTimeout(() => note.remove(), FAREWELL);
   }
-  render();
-  return [
-    h('p', { class: 'clerk-says', 'data-part': 'clerk' }, clerkSays(day)),
-    h('div', { class: 'picker' }, less, h('output', { class: 'lots', 'data-part': 'price' }, each, sum), more),
-    go,
-  ];
-}
-
-function showChoices(day) {
-  if (day.kind === 'deal') {
-    showActs(h('div', { class: 'choices' }, day.options.map((o) =>
-      button(o.label, { part: 'choice', onpick: () => choose(o.id) }))));
-  } else {
-    showActs(...haggler(day));
+  for (const order of state.orders) {
+    let slot = slots.find(({ id }) => id === order.id);
+    if (!slot) {
+      slot = slots.find(({ id }) => id === null);
+      slot.id = order.id;
+      slot.card = customerCard(order);
+      slot.el.replaceChildren(slot.card.el);
+      appear(slot.card.el, 14);
+    }
+    const { faces, parts, serve, ask } = slot.card;
+    const copy = orderCopy(state, order);
+    const mood = face(order);
+    tell(parts.gives, copy.gives);
+    parts.needs.textContent = copy.needs;
+    parts.stays.textContent = copy.stays;
+    for (const [name, el] of Object.entries(faces)) el.style.opacity = name === mood ? 1 : 0;
+    serve.classList.toggle('is-short', copy.short > 0);
+    serve.setAttribute('aria-label', `${copy.serve}. ${copy.stays}. They look ${{ happy: 'happy', flat: 'unsure', sad: 'cross' }[mood]}.`);
+    ask.textContent = copy.ask;
+    // Asking for more waits until the first day is over: one new thing at a time.
+    ask.style.visibility = state.day === 0 && !state.tries[state.chapter] ? 'hidden' : '';
   }
 }
 
-function showResult() {
-  const { lines } = outcome(state);
-  showActs(h('p', { class: 'said' }, h('span', {}, lines[0]), ' ', h('span', {}, lines[1])),
-    button('Next day', { part: 'next', onpick: goOn }));
+function drawShop(action = {}) {
+  const role = roleOf(state);
+  const { art, text } = newsOf(state);
+  showNews(text, art, whisper(state));
+  stage.market(people(state), rateOf(state), rateBefore(state));
+  stage.feel(moods(state));
+  drawCustomers(action);
+  buy.sum.textContent = `−${inr(buyCost(state))}`;
+  buy.el.disabled = state.rupees < buyCost(state);
+  sellWord.textContent = `Sell ${usd(sellSize(state) || NOTE)}`;
+  sell.sum.textContent = state.dollars ? `+${inr(sellPay(state))}` : 'none yet';
+  sell.el.disabled = state.dollars === 0;
+  if (action.type === 'buy' || action.type === 'sell') stage.swap(role, action.type === 'buy');
+  if (action.type === 'serve') {
+    stage.cheer(role);
+    play(potCoin, [{ transform: 'translateY(-14px)', opacity: 0 }, { transform: 'translateY(6px)', opacity: 1 }], { duration: 420, easing: 'ease-in' });
+  }
+}
+
+/** Something is missing for this customer, so the button that gets it gives a nudge. */
+function nudge() {
+  const { el } = roleOf(state) === 'importer' ? buy : sell;
+  play(el, [{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 260 });
+}
+
+/** One move in the shop. The page answers at once and the drawing catches up. */
+function act(action) {
+  if (!commit(action)) {
+    if (action.type === 'serve') nudge();
+    return;
+  }
+  navigator.vibrate?.(10);
+  if (action.type === 'sleep') stage.night();
+  if (state.step === 'end') return resume();
+  drawTop();
+  drawShop(action);
+}
+
+/* ---------- The first and last pages of a chapter ---------- */
+
+const EVERYTHING = ['lead', 'counter', 'sign', 'wanted', 'offered'];
+
+function showIntro() {
+  const { intro } = CHAPTERS[state.chapter];
+  const last = state.beat === intro.length - 1;
+  stage.show(last ? EVERYTHING : ['lead', 'counter'], roleOf(state));
+  stage.feel({ importer: 'happy', exporter: 'happy' });
+  stage.market(people(state), rateOf(state), rateBefore(state));
+  showNews(intro[state.beat].line);
+  showActs(button(last ? 'Open the shop' : 'Go on', { part: 'next', onpick: goOn }));
 }
 
 function showEnd() {
-  const { line: words, next } = CHAPTERS[state.chapter].end;
-  stage.evening(true);
-  stage.feel({ importer: 'happy', exporter: 'happy' });
-  showNews(words, 'tea');
-  showActs(button(next, { part: 'next', onpick: goOn }));
-  updates.tryApply();
+  const { art, won: glad, lost, next } = CHAPTERS[state.chapter];
+  const met = won(state);
+  const mood = met ? 'happy' : 'flat';
+  stage.show(met ? [...EVERYTHING, 'other'] : EVERYTHING, roleOf(state));
+  stage.feel({ importer: mood, exporter: mood });
+  if (met) stage.cheer(roleOf(state));
+  showNews(met ? glad : lost, met ? art : 'tea');
+  const [sum, gap] = endCopy(state);
+  showActs(h('p', { class: 'said' }, h('b', {}, sum), h('span', {}, gap)),
+    button(met ? next : 'Try again', { part: 'next', onpick: goOn }));
+  updates?.tryApply();
 }
 
-/* ---------- Playing ---------- */
-
-/** Nothing can be tapped while the scene plays. */
-async function scene(run) {
-  APP.busy = true;
-  acts.replaceChildren();
-  try {
-    await run();
-  } finally {
-    APP.busy = false;
-  }
+function goOn() {
+  if (commit({ type: state.step === 'intro' ? 'beat' : 'next' })) resume();
 }
 
-/** The crowds an intro line asks for: nobody until a crowd is introduced. */
-const introCrowd = (names) => ({ wanted: names.includes('wanted') ? NORMAL.wanted : 0, offered: names.includes('offered') ? NORMAL.offered : 0 });
-
-/** The pot fills and a good call earns a hop. */
-function takings(day) {
-  const { good, matters } = outcome(state);
-  drawTop();
-  if (good && matters) stage.cheer(day.role);
-  play(potCoin, [{ transform: 'translateY(-14px)', opacity: 0 }, { transform: 'translateY(-10px)', opacity: 1, offset: 0.3 }, { transform: 'translateY(6px)', opacity: 1 }], { duration: 620, easing: 'ease-in' });
-}
-
-/** One turn: your money goes over, people react to the news, and the clerk answers. */
-async function offer(price) {
-  const day = today(state);
-  if (!commit({ type: 'offer', price })) return;
-  const taken = state.step === 'result';
-  await scene(async () => {
-    await stage.send(day.role);
-    const crowd = crowdAt(day, day.turn + 1);
-    await stage.crowdTo(crowd);
-    stage.feel(moods(crowd));
-    await stage.answer(day.role, taken);
-    if (taken) takings(day);
-  });
-  if (taken) showResult();
-  else showChoices(today(state));
-}
-
-/** A deal day: the buyer's offer is taken or not, then the news plays out. */
-async function choose(id) {
-  const day = today(state);
-  if (!commit({ type: 'choose', choice: id })) return;
-  await scene(async () => {
-    await stage.crowdTo(day.to);
-    stage.feel(moods(day.to));
-    await stage.swap(day.role);
-    takings(day);
-  });
-  showResult();
-}
-
-async function goOn() {
-  if (commit({ type: state.step === 'intro' ? 'beat' : 'next' })) await stepIn();
-}
-
-/** Plays the scene into the step the game is now on, then shows its words and buttons. */
-async function stepIn() {
-  drawTop();
-  const role = playing(state);
-  if (state.step === 'intro') {
-    await scene(async () => {
-      const names = shows(state);
-      stage.evening(false);
-      stage.show(names, role);
-      stage.rate(rateFor(NORMAL));
-      await stage.crowdTo(introCrowd(names), { sign: false });
-    });
-    showBeat();
-  } else if (state.step === 'end') {
-    await scene(() => stage.night());
-    stage.show(shows(state), role);
-    showEnd();
-  } else {
-    await scene(async () => {
-      const day = today(state);
-      stage.evening(false);
-      stage.show(shows(state), role);
-      const now = stage.crowd();
-      if (now.wanted !== day.from.wanted || now.offered !== day.from.offered) {
-        await Promise.all([state.day > 0 ? stage.night() : null, stage.crowdTo(day.from, { quick: true })]);
-      }
-      stage.open();
-      stage.feel(moods(day.from));
-      await showNews(day.news, day.art);
-    });
-    showChoices(today(state));
+/** Draws the game as it stands. */
+function resume() {
+  drawTop(true);
+  stage.evening(state.step === 'end');
+  if (state.step === 'intro') showIntro();
+  else if (state.step === 'end') showEnd();
+  else {
+    stage.show(EVERYTHING, roleOf(state));
+    for (const slot of slots) { slot.id = null; slot.el.replaceChildren(); }
+    showActs(shop);
+    drawShop();
   }
   fit();
-}
-
-/** Draws the game where it was left, without playing anything. */
-function resume() {
-  drawTop();
-  stage.show(shows(state), playing(state));
-  stage.evening(false);
-  if (state.step === 'intro') {
-    stage.begin(introCrowd(shows(state)));
-    stage.rate(rateFor(NORMAL));
-    stage.feel(moods(NORMAL));
-    return showBeat();
-  }
-  if (state.step === 'end') {
-    stage.begin(NORMAL);
-    return showEnd();
-  }
-  const day = today(state);
-  const was = rateFor(day.from);
-  const now = day.kind === 'deal' ? (state.step === 'result' ? day.to : day.from) : crowdAt(day, day.turn);
-  stage.begin(now, was);
-  stage.feel(moods(now));
-  showNews(day.news, day.art);
-  return state.step === 'choose' ? showChoices(day) : showResult();
 }
 
 /* ---------- Home ---------- */
@@ -323,13 +329,7 @@ function resume() {
 function drawHome() {
   chapterList.replaceChildren(...CHAPTER_ORDER.map((id, i) => {
     const here = id === state.chapter;
-    const begun = here && (state.step !== 'intro' || state.beat > 0);
-    const { days } = CHAPTERS[id];
-    let note = '';
-    if (begun && state.step === 'end') note = 'The end';
-    else if (begun && state.step !== 'intro') note = days ? `Day ${state.day + 1} of ${days.length}` : `Day ${state.day + 1}`;
-    else if (begun) note = 'Just begun';
-    else if (state.done.includes(id)) note = 'Played';
+    const note = noteOf(state, id);
     return button([
       h('span', { class: 'chapter-number' }, `${i + 1}`),
       h('span', { class: 'chapter-title' }, CHAPTERS[id].title),
@@ -342,7 +342,6 @@ function drawHome() {
 }
 
 function goHome() {
-  if (APP.busy) return;
   root.dataset.view = 'home';
   // The home screen shows the two people the stories are about, and nothing else.
   stage.feel({ importer: 'happy', exporter: 'happy' });
@@ -356,11 +355,10 @@ function goHome() {
 }
 
 /** Picks the chapter up where it was left, or starts it from its first line. */
-async function openChapter(id) {
+function openChapter(id) {
   if (id !== state.chapter && !commit({ type: 'chapter', chapter: id })) return;
   root.dataset.view = 'play';
   resume();
-  fit();
 }
 
 /* ---------- Keyboard, developer mode ---------- */
@@ -369,11 +367,7 @@ window.addEventListener('keydown', (e) => {
   const arrow = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (e.key === 'Tab' || arrow) document.documentElement.dataset.kbd = '';
   if (!arrow || root.dataset.view === 'home') return;
-  if (acts.querySelector('.picker')) {
-    acts.querySelector(arrow < 0 ? '[data-part="less"]' : '[data-part="more"]').click();
-    return;
-  }
-  const buttons = [...acts.querySelectorAll('button')];
+  const buttons = [...acts.querySelectorAll('button:not(:disabled)')];
   const i = buttons.indexOf(document.activeElement);
   buttons[i < 0 ? (arrow > 0 ? buttons.length - 1 : 0) : Math.min(buttons.length - 1, Math.max(0, i + arrow))]?.focus();
 });
@@ -404,10 +398,10 @@ const startDev = async () => {
 
 trackPresses(document);
 startBreathing(reduceMotion);
-// Every step is saved, so a reload loses nothing once the scene is still and the page is hidden,
+// Every move is saved, so a reload loses nothing once the page is hidden,
 // a chapter has ended, or the player is on the home screen.
 const updates = startUpdates({
-  isSafe: () => !APP.busy && (document.hidden || state.step === 'end' || root.dataset.view === 'home'),
+  isSafe: () => document.hidden || state.step === 'end' || root.dataset.view === 'home',
   log: (text) => APP.log(text),
 });
 APP.updates = updates;

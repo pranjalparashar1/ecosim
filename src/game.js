@@ -1,247 +1,301 @@
 // Playing the game. Pure: every function takes a state and returns a new one or an answer.
 
-import { CHAPTERS, CHAPTER_ORDER, DECK, EVENTS, NORMAL, PERSON, ROLES } from './days.js';
+import { CHAPTERS, CHAPTER_ORDER, EVENTS, NOTE, PERSON, ROLES, RUMOUR_TRUE, SHIPPING, SPREAD } from './days.js';
 import { inr, usd } from './format.js';
-import { exporterProfit, importerProfit, rateFor, rupeeMove, rupeesFor } from './market.js';
+import { rateFor } from './market.js';
 import { random } from './sketch.js';
 
-const STEPS = ['intro', 'choose', 'result', 'end'];
+const NOBODY = { wanted: 6, offered: 6 }; // people on each side when there is no news
+const FEWEST = 1;
+const FADE = 2; // people your own trades drew who go home each night
+const COUNTER = 3; // customers who can wait at once
+const SIZES = [1, 2, 1, 3, 2]; // hundreds of dollars a customer deals in, day by day
+const DEAR = 4; // rupees over a normal dollar at which more buyers come to Kabir
 
-export const newGame = (seed) => ({
-  chapter: 'meera',
-  step: 'intro', // intro, then choose and result for each day. 'end' closes a chapter.
-  beat: 0, // the line of the intro being read
-  day: 0,
-  offers: [], // the prices offered so far today, one a turn
-  choice: null, // the price of today's deal, or the id of the deal taken
-  saved: 0, // rupees in the pot this chapter
-  run: 0, // good calls in a row on "Any day"
-  done: [], // chapters played to the end
-  seed: seed >>> 0,
-});
+/** A chapter from its first line. `kept` carries what outlasts it: best results and tries. */
+function begin(chapter, seed, kept = {}, round = 0) {
+  const { best = {}, tries = {} } = kept;
+  const state = {
+    chapter,
+    round, // festivals passed on "Any day"
+    seed: seed >>> 0,
+    step: 'intro', // intro, play, end
+    beat: 0,
+    day: 0,
+    rupees: 0,
+    dollars: 0,
+    push: 0, // people your own trades drew: buying brings buyers, selling brings sellers
+    orders: [], // customers waiting: { id, dollars, rupees, left, asks, limit }
+    due: [], // dollars on their way to Kabir: { dollars, days }
+    rates: [], // the rate each day closed at
+    best,
+    tries, // how many times each chapter has been played to its end
+  };
+  const { rupees } = ROLES[roleOf(state)];
+  return { ...state, rupees, orders: arrivals({ ...state, rupees }) };
+}
 
-/* ---------- Which day it is ---------- */
+export const newGame = (seed) => begin('meera', seed);
 
-function shuffled(items, next) {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
+/** Whose shop it is. "Any day" swaps the two each festival. */
+export const roleOf = ({ chapter, round }) => CHAPTERS[chapter].role ?? (round % 2 ? 'exporter' : 'importer');
+
+export const goalOf = ({ chapter, round }) => CHAPTERS[chapter].goal + round * (CHAPTERS[chapter].raise ?? 0);
+
+/** A dice stream for one purpose on one day, the same each time it is asked for. */
+const dice = ({ seed, round }, day, purpose) => {
+  const next = random(seed + round * 104729 + day * 7919 + purpose * 15485863);
+  next();
+  return next;
+};
+const pick = (items, next) => items[Math.floor(next() * items.length)];
+
+/* ---------- News and rumours ---------- */
+
+/** The news and the rumour for every day of the chapter. A rumour is about the next day. */
+export function calendar(state) {
+  const { days, news, rumours } = CHAPTERS[state.chapter];
+  if (news && !state.tries[state.chapter]) return { news, rumours };
+  const next = dice(state, 0, 1);
+  const deck = Object.keys(EVENTS);
+  for (let i = deck.length - 1; i > 0; i--) {
     const k = Math.floor(next() * (i + 1));
-    [out[i], out[k]] = [out[k], out[i]];
+    [deck[i], deck[k]] = [deck[k], deck[i]];
   }
-  return out;
+  const dealt = Array.from({ length: days }, (_, d) => (d > 0 && next() < 0.6 ? deck.pop() : null));
+  const talk = dealt.map((_, d) => {
+    const coming = dealt[d + 1];
+    if (d === days - 1 || next() < 0.3) return null;
+    if (coming) return next() < RUMOUR_TRUE ? coming : pick(deck, next);
+    return next() < 1 - RUMOUR_TRUE ? pick(deck, next) : null;
+  });
+  return { news: dealt, rumours: talk };
 }
 
-function anyDay({ seed, day }) {
-  const round = Math.floor(day / DECK.length);
-  const deck = (n) => shuffled(DECK, random(seed + n));
-  const now = deck(round);
-  // A new round never opens with the news the last one closed on.
-  if (round > 0 && now[0] === deck(round - 1).at(-1)) now.push(now.shift());
-  const role = random(seed + 7919 * (day + 1))() < 0.5 ? 'importer' : 'exporter';
-  return { kind: 'time', event: now[day % DECK.length], role };
-}
+/* ---------- The market ---------- */
 
-/** Everything the screen needs to know about the day, with every choice already worked out. */
-export function today(state) {
-  const chapter = CHAPTERS[state.chapter];
-  const plan = chapter.days ? { role: chapter.role, ...chapter.days[state.day] } : anyDay(state);
-  const event = EVENTS[plan.event];
-  const from = plan.after ? EVENTS[plan.after].crowd : NORMAL;
-  const day = {
-    kind: plan.kind,
-    role: plan.role,
-    art: plan.art ?? event.art,
-    news: plan.news ?? event.news,
-    from,
-    to: event.crowd,
-    goldPrice: event.goldPrice ?? ROLES.importer.goldPrice,
-  };
-  return plan.kind === 'deal' ? { ...day, options: dealOptions(day, plan.deals) } : { ...day, ...haggle(day, state.offers ?? []) };
-}
-
-/* ---------- Haggling ---------- */
-
-/** People who react to the news each turn. The rest come on later turns. */
-export const REACT = 2;
-
-/** The crowd once the news has had `turns` turns to spread. */
-export function crowdAt({ from, to }, turns) {
-  const toward = (a, b) => a + Math.sign(b - a) * Math.min(Math.abs(b - a), REACT * PERSON * turns);
-  return { wanted: toward(from.wanted, to.wanted), offered: toward(from.offered, to.offered) };
-}
-
-/** Turns until the news has fully spread. */
-const settles = ({ from, to }) => Math.ceil(Math.max(Math.abs(to.wanted - from.wanted), Math.abs(to.offered - from.offered)) / (REACT * PERSON));
-
-/** The rate the clerk answers offer number `turn` with: the crowd moves after you speak. */
-export const rateAt = (day, turn) => rateFor(crowdAt(day, turn + 1));
-
-const buys = (role) => role === 'importer';
-const accepts = (day, price, turn) => (buys(day.role) ? price >= rateAt(day, turn) : price <= rateAt(day, turn));
-
-export const LOWEST = 70;
-export const HIGHEST = 120;
-
-function haggle(day, offers) {
-  const { role, goldPrice } = day;
-  const turn = offers.length;
-  const shown = rateFor(crowdAt(day, turn));
-  const rates = Array.from({ length: settles(day) + 1 }, (_, t) => rateAt(day, t));
-  const best = buys(role) ? Math.min(...rates) : Math.max(...rates);
-  const lots = ROLES[role].lots;
-  const dollars = lots * (buys(role) ? goldPrice : ROLES.exporter.shirts * ROLES.exporter.price);
-  // A haggler opens a little to their own side of the sign, then moves from their last offer.
-  const start = turn > 0 ? offers.at(-1) : shown + (buys(role) ? -2 : 2);
-  return { lots, dollars, turn, shown, best, start, moves: rateFor(day.from) !== rateFor(day.to) };
-}
-
-/** What a deal at `price` a dollar leaves in the pot. */
-export function profitAt(day, price) {
-  return day.role === 'importer'
-    ? day.lots * importerProfit({ ...ROLES.importer, goldPrice: day.goldPrice, rate: price })
-    : day.lots * exporterProfit({ ...ROLES.exporter, rate: price });
-}
-
-/** The words beside the − and + buttons, and on the button that makes the offer. */
-export function offerCopy(day, price) {
+/** The people at the counter: the usual ones, those the news brought, and those you drew yourself. */
+export function people(state) {
+  const { news } = calendar(state);
+  const count = (side) => news.reduce((sum, key, d) => sum + (key ? (EVENTS[key][side] ?? 0) * (SPREAD[state.day - d] ?? 0) : 0), 0);
   return {
-    price: `${inr(price)} a dollar`,
-    sum: `${usd(day.dollars)} × ${inr(price)} = ${inr(rupeesFor(day.dollars, price))}`,
-    action: `${buys(day.role) ? 'Offer' : 'Ask'} ${inr(price)}`,
+    wanted: Math.max(FEWEST, Math.round(NOBODY.wanted + count('wanted')) + Math.max(0, state.push)),
+    offered: Math.max(FEWEST, Math.round(NOBODY.offered + count('offered')) + Math.max(0, -state.push)),
   };
 }
 
-/** What the clerk says before your offer: a question on the first turn, then the answer to your last. */
-export function clerkSays(day) {
-  if (day.turn === 0) return buys(day.role) ? '“What will you pay for a dollar?”' : '“What do you want per dollar?”';
-  return buys(day.role) ? `“Too low. Others pay ${inr(day.shown)}.”` : `“Too high. Buyers pay ${inr(day.shown)}.”`;
+export const crowdOf = (state) => {
+  const { wanted, offered } = people(state);
+  return { wanted: wanted * PERSON, offered: offered * PERSON };
+};
+
+/** What the counter charges for $1. It pays ₹1 less, so buying and selling straight back changes nothing. */
+export const rateOf = (state) => rateFor(crowdOf(state));
+/** The rate the day before, to say which way the rupee moved. */
+export const rateBefore = (state) => state.rates.at(-1) ?? rateFor({ wanted: 0, offered: 0 });
+export const buyCost = (state) => NOTE * rateOf(state);
+export const sellSize = (state) => Math.min(NOTE, state.dollars);
+export const sellPay = (state) => sellSize(state) * (rateOf(state) - 1);
+
+/* ---------- Customers ---------- */
+
+function arrivals(state) {
+  const { days } = CHAPTERS[state.chapter];
+  const room = COUNTER - state.orders.length;
+  if (state.day >= days || room <= 0) return [];
+  const next = dice(state, state.day, 2);
+  const buys = roleOf(state) === 'importer';
+  const active = new Set(calendar(state).news.filter((key, d) => key && SPREAD[state.day - d] > 0));
+  let coming = state.day % 3 === 2 ? 2 : 1;
+  if (!buys && rateOf(state) >= rateFor({ wanted: 0, offered: 0 }) + DEAR) coming += 1;
+  if (!buys && active.has('recession')) coming -= 1;
+  return Array.from({ length: Math.max(0, Math.min(room, coming)) }, (_, i) => {
+    const notes = SIZES[(state.day + i * 2) % SIZES.length];
+    const each = buys ? 95 + Math.floor(next() * 10) : 74 + Math.floor(next() * 9);
+    const limit = [0.8, 0.5, 0.2].filter(((roll) => (p) => roll < p)(next())).length;
+    return {
+      id: state.day * 10 + i,
+      dollars: notes * (!buys && active.has('tariff') ? 80 : NOTE),
+      rupees: notes * NOTE * each,
+      left: pick([2, 3, 4, 5], next),
+      asks: 0,
+      limit, // how many times they can be asked for more before they walk off
+    };
+  });
 }
 
-/* ---------- Deals ---------- */
-
-function dealOptions(day, deals) {
-  const rate = rateFor(day.to);
-  return deals.map(({ id, label, says, extra, ...order }) => ({
-    id,
-    label,
-    says,
-    profit: exporterProfit({ ...ROLES.exporter, ...order, rate })
-      + (extra ? exporterProfit({ ...ROLES.exporter, ...extra, rate }) : 0),
-  }));
+/** What a customer adds when asked for more: rupees for Meera's gold, dollars for Kabir's shirts. */
+export function asked(state, order) {
+  const notes = Math.max(1, Math.round(order.dollars / NOTE));
+  const each = ROLES[roleOf(state)].ask;
+  return roleOf(state) === 'importer'
+    ? { ...order, rupees: order.rupees + notes * NOTE * each, asks: order.asks + 1 }
+    : { ...order, dollars: order.dollars + notes * each, asks: order.asks + 1 };
 }
 
-const people = (n, more, verb) => (n === 1 ? `1 ${more} person ${verb}s` : `${n} ${more} people ${verb}`);
+/** What is missing to serve a customer: dollars for Meera, rupees for Kabir. 0 when nothing is. */
+export const missing = (state, order) => Math.max(0, roleOf(state) === 'importer'
+  ? order.dollars - state.dollars
+  : order.rupees - state.rupees);
 
-/** Why the sign moved, in a few words. */
-export function reason({ from, to }) {
-  const wanted = (to.wanted - from.wanted) / PERSON;
-  const offered = (to.offered - from.offered) / PERSON;
-  if (wanted !== 0) return `${people(Math.abs(wanted), wanted > 0 ? 'more' : 'fewer', 'want')} dollars.`;
-  if (offered !== 0) return `${people(Math.abs(offered), offered > 0 ? 'more' : 'fewer', 'bring')} dollars.`;
-  return 'Nobody new at the counter.';
+/** What a customer's face gives away. A smile can always be asked for more, and a frown never can.
+    A straight face may have one more in it, or none: some people hide it well. */
+export function face({ limit, asks, rupees }) {
+  const patience = limit - asks;
+  if (patience >= 2) return 'happy';
+  const hides = (rupees / NOTE) % 2 === 0;
+  return patience === 1 || hides ? 'flat' : 'sad';
 }
 
-/** How the day's deal turned out. A good call is within ₹1 of the day's best price. */
-export function outcome(state) {
-  const day = today(state);
-  const move = rupeeMove(rateFor(day.to), rateFor(day.from));
-  if (day.kind === 'deal') {
-    const chosen = day.options.find((o) => o.id === state.choice);
-    const good = chosen.profit === Math.max(...day.options.map((o) => o.profit));
-    return { profit: chosen.profit, good, matters: true, move, lines: [chosen.says, `You keep ${inr(chosen.profit)}.`] };
-  }
-  const paid = state.choice;
-  const profit = profitAt(day, paid);
-  const good = Math.abs(paid - day.best) <= 1;
-  const deal = paid === day.best ? `Deal at ${inr(paid)}, the day’s best price.` : `Deal at ${inr(paid)}. ${inr(day.best)} was possible.`;
-  if (day.kind === 'first') {
-    const first = day.role === 'importer'
-      ? `${day.lots} bars sold for ${inr(day.lots * ROLES.importer.sellPrice)}.`
-      : `Making the shirts cost ${inr(day.lots * ROLES.exporter.shirts * ROLES.exporter.cost)}.`;
-    return { profit, good, matters: false, move, lines: [paid === day.best ? first : deal, `You keep ${inr(profit)}.`] };
-  }
-  return { profit, good, matters: day.moves, move, lines: [reason(day), deal] };
+/** How each lead feels about the sign: Meera likes a cheap dollar, Kabir a dear one. */
+export function moods(state) {
+  const over = rateOf(state) - rateFor({ wanted: 0, offered: 0 });
+  const [low, high] = [['happy', 'sad'], ['sad', 'happy']].map(([below, above]) => (over > 0 ? above : over < 0 ? below : 'flat'));
+  return { importer: low, exporter: high };
 }
 
-/** How each lead feels about the rate on the sign. Kabir minds losing orders more. */
-export function moods(crowd) {
-  const rate = rateFor(crowd);
-  const lostOrders = crowd.offered < NORMAL.offered;
-  const feel = (gain) => (gain > 0 ? 'happy' : gain < 0 ? 'sad' : 'flat');
+/** Everything you own in rupees, with your dollars at today's rate. */
+export const worth = (state) => state.rupees
+  + (state.dollars + state.due.reduce((sum, d) => sum + d.dollars, 0)) * (rateOf(state) - 1);
+
+export const won = (state) => state.rupees >= goalOf(state);
+
+/* ---------- Words ---------- */
+
+/** A customer's card. For gold it gives the price per dollar, to hold up against the sign. */
+export function orderCopy(state, order) {
+  const short = missing(state, order);
+  const buys = roleOf(state) === 'importer';
+  const more = asked(state, order);
+  const gain = buys ? more.rupees - order.rupees : more.dollars - order.dollars;
   return {
-    importer: feel(rateFor(NORMAL) - rate),
-    exporter: lostOrders ? 'sad' : feel(rate - rateFor(NORMAL)),
+    gives: buys ? inr(order.rupees) : usd(order.dollars),
+    needs: buys ? `${usd(order.dollars)} at ${inr(order.rupees / order.dollars)}` : `Costs ${inr(order.rupees)}`,
+    stays: order.left === 1 ? 'Leaves tonight' : `Waits ${order.left} days`,
+    short,
+    ask: `Ask +${buys ? inr(gain) : usd(gain)}`,
+    serve: buys ? `Sell gold for ${inr(order.rupees)}` : `Make shirts for ${usd(order.dollars)}`,
   };
 }
 
-/** What the scene shows at this point of the chapter. */
-export function shows(state) {
-  const chapter = CHAPTERS[state.chapter];
-  if (state.step === 'intro') return chapter.intro[state.beat].show;
-  if (state.step === 'end') return chapter.end.show;
-  return ['lead', 'counter', 'sign', 'wanted', 'offered'];
+/** The day's news, or a quiet day. */
+export function newsOf(state) {
+  const key = calendar(state).news[state.day];
+  return key ? { art: EVENTS[key].art, text: EVENTS[key].news } : { art: 'tea', text: 'A quiet day.' };
 }
 
-/** Who is playing: the chapter's lead, or on "Any day" whoever today's news is for. */
-export const playing = (state) => CHAPTERS[state.chapter].role ?? (state.step === 'intro' ? 'importer' : today(state).role);
+/** The small line under the news: a nudge the first time round, or else what people whisper about tomorrow. */
+export function whisper(state) {
+  const nudge = !state.tries[state.chapter] && coach(state);
+  if (nudge) return nudge;
+  const key = calendar(state).rumours[state.day];
+  if (key) return `They whisper of ${EVENTS[key].rumour}.`;
+  return state.day === CHAPTERS[state.chapter].days - 1 ? 'The last day before the festival.' : '';
+}
+
+function coach(state) {
+  const served = state.orders.length === 0;
+  if (state.chapter === 'meera') {
+    if (state.day === 0 && served) return 'Now end the day.';
+    if (state.day === 0) return state.dollars ? 'Now tap your customer.' : 'They want gold. Buy $100 for it.';
+    if (state.day === 1) return 'Dollars will cost more. Stock up?';
+    if (state.day === 3) return 'A smile may pay more. Ask.';
+  }
+  if (state.chapter === 'kabir') {
+    if (state.day === 0) return served ? 'Dollars come in two days. End the day.' : 'An order! Tap it to make shirts.';
+    if (state.day === 1) return 'Dollars will be worth more soon.';
+    if (state.day === 2 && state.dollars) return 'Your dollars came. Sell now, or hold?';
+  }
+  return '';
+}
+
+/** What a chapter's card on the home screen says about it. */
+export function noteOf(state, chapter) {
+  const { days, goal } = CHAPTERS[chapter];
+  if (state.chapter === chapter && state.step === 'play') return `Day ${state.day + 1} of ${days}`;
+  const best = state.best[chapter];
+  if (!best) return '';
+  if (chapter === 'anyday') return `Best: ${best} festival${best === 1 ? '' : 's'}`;
+  return `${best >= goal ? 'Goal met' : 'Best'}: ${inr(best)}`;
+}
+
+/** How a chapter closed, in two lines. */
+export function endCopy(state) {
+  const gap = goalOf(state) - state.rupees;
+  return [`You ended with ${inr(state.rupees)}.`, gap > 0 ? `${inr(gap)} more would have done it.` : `The goal was ${inr(goalOf(state))}.`];
+}
 
 /* ---------- Moves ---------- */
 
 /** Actions that change the game. Developer mode can hold these back. */
-export const COMMITS = new Set(['beat', 'offer', 'choose', 'next', 'chapter']);
+export const COMMITS = new Set(['beat', 'buy', 'sell', 'serve', 'ask', 'sleep', 'next', 'chapter']);
 
-const isDeal = (state) => today(state).kind === 'deal';
-const fair = (price) => Number.isInteger(price) && price >= LOWEST && price <= HIGHEST;
-
-/** Puts the day's takings in the pot and keeps the tally of good calls on "Any day". */
-function settle(state) {
-  const { profit, good, matters } = outcome(state);
-  const run = state.chapter !== 'anyday' || !matters ? state.run : good ? state.run + 1 : 0;
-  return { ...state, saved: state.saved + profit, run };
+function sleep(state) {
+  const { days } = CHAPTERS[state.chapter];
+  const due = state.due.map((d) => ({ ...d, days: d.days - 1 }));
+  const landed = due.filter((d) => d.days <= 0).reduce((sum, d) => sum + d.dollars, 0);
+  const next = {
+    ...state,
+    day: state.day + 1,
+    rates: [...state.rates, rateOf(state)],
+    dollars: state.dollars + landed,
+    due: due.filter((d) => d.days > 0),
+    push: state.push > 0 ? Math.max(0, state.push - FADE) : Math.min(0, state.push + FADE),
+    orders: state.orders.map((o) => ({ ...o, left: o.left - 1 })).filter((o) => o.left > 0),
+  };
+  if (next.day < days) return { ...next, orders: [...next.orders, ...arrivals(next)] };
+  // The festival: whatever dollars are left, and any still on their way, are changed at the last rate.
+  const rupees = worth(next);
+  const settled = { ...next, step: 'end', rupees, dollars: 0, due: [], orders: [] };
+  const mark = state.chapter === 'anyday' ? state.round + (won(settled) ? 1 : 0) : rupees;
+  return { ...settled, best: { ...state.best, [state.chapter]: Math.max(state.best[state.chapter] ?? 0, mark) } };
 }
 
+/** What outlasts a chapter. Reaching the end counts as a try, so a story left halfway starts over unchanged. */
+const keep = ({ step, chapter, best, tries }) => ({
+  best,
+  tries: step === 'end' ? { ...tries, [chapter]: (tries[chapter] ?? 0) + 1 } : tries,
+});
+
 export function reduce(state, action) {
+  const playing = state.step === 'play';
+  const order = playing && state.orders.find((o) => o.id === action.id);
+  const others = () => state.orders.filter((o) => o !== order);
+  const buys = roleOf(state) === 'importer';
   switch (action.type) {
-    case 'beat': {
+    case 'beat':
       if (state.step !== 'intro') return state;
-      const last = state.beat === CHAPTERS[state.chapter].intro.length - 1;
-      return last ? { ...state, step: 'choose', beat: 0 } : { ...state, beat: state.beat + 1 };
-    }
-    case 'offer': {
-      if (state.step !== 'choose' || isDeal(state) || !fair(action.price)) return state;
-      const day = today(state);
-      const offers = [...state.offers, action.price];
-      if (!accepts(day, action.price, day.turn)) return { ...state, offers };
-      return settle({ ...state, offers, step: 'result', choice: action.price });
-    }
-    case 'choose': {
-      if (state.step !== 'choose' || !isDeal(state) || !today(state).options.some((o) => o.id === action.choice)) return state;
-      return settle({ ...state, step: 'result', choice: action.choice });
-    }
+      return state.beat === CHAPTERS[state.chapter].intro.length - 1
+        ? { ...state, step: 'play', beat: 0 } : { ...state, beat: state.beat + 1 };
+    case 'buy':
+      if (!playing || state.rupees < buyCost(state)) return state;
+      return { ...state, rupees: state.rupees - buyCost(state), dollars: state.dollars + NOTE, push: state.push + 1 };
+    case 'sell':
+      if (!playing || state.dollars <= 0) return state;
+      return { ...state, rupees: state.rupees + sellPay(state), dollars: state.dollars - sellSize(state), push: state.push - 1 };
+    case 'serve':
+      if (!order || missing(state, order)) return state;
+      return buys
+        ? { ...state, orders: others(), dollars: state.dollars - order.dollars, rupees: state.rupees + order.rupees }
+        : { ...state, orders: others(), rupees: state.rupees - order.rupees, due: [...state.due, { dollars: order.dollars, days: SHIPPING }] };
+    case 'ask':
+      if (!order) return state;
+      return { ...state, orders: order.asks >= order.limit ? others() : state.orders.map((o) => (o === order ? asked(state, o) : o)) };
+    case 'sleep':
+      return playing ? sleep(state) : state;
     case 'next': {
-      if (state.step === 'end') {
-        const next = CHAPTER_ORDER[CHAPTER_ORDER.indexOf(state.chapter) + 1];
-        return reduce({ ...state, done: [...new Set([...state.done, state.chapter])] }, { type: 'chapter', chapter: next });
-      }
-      if (state.step !== 'result') return state;
-      const { days } = CHAPTERS[state.chapter];
-      if (days && state.day === days.length - 1) return { ...state, step: 'end', offers: [], choice: null };
-      return { ...state, day: state.day + 1, step: 'choose', offers: [], choice: null };
+      if (state.step !== 'end') return state;
+      const seed = state.seed + 1;
+      const again = !won(state) || state.chapter === 'anyday';
+      // The introduction is only told once.
+      if (again) return { ...begin(state.chapter, seed, keep(state), won(state) ? state.round + 1 : 0), step: 'play' };
+      return begin(CHAPTER_ORDER[CHAPTER_ORDER.indexOf(state.chapter) + 1], seed, keep(state));
     }
     case 'chapter':
-      return { ...newGame(state.seed + 1), chapter: action.chapter, done: state.done };
+      return begin(action.chapter, state.seed + 1, keep(state));
     default:
       throw new Error(`Unknown action: ${action.type}`);
   }
-}
-
-/** Whether a saved day could have been played as saved: every offer but a deal's was turned down. */
-function replays(s) {
-  if (s.step !== 'choose' && s.step !== 'result') return s.offers.length === 0;
-  const day = today({ ...s, offers: [] });
-  if (day.kind === 'deal') return s.offers.length === 0 && (s.step === 'choose' || day.options.some((o) => o.id === s.choice));
-  const taken = s.offers.findIndex((price, turn) => accepts(day, price, turn));
-  return s.step === 'choose' ? taken === -1 : taken === s.offers.length - 1 && s.choice === s.offers.at(-1);
 }
 
 /** A saved game, or null if it can't be played on from. */
@@ -253,14 +307,15 @@ export function restore(text) {
     return null;
   }
   const whole = (n) => Number.isInteger(n) && n >= 0;
-  if (!s || !CHAPTER_ORDER.includes(s.chapter) || !STEPS.includes(s.step)) return null;
-  if (![s.day, s.beat, s.run, s.seed].every(whole) || !Number.isFinite(s.saved)) return null;
-  if (!Array.isArray(s.done) || !s.done.every((c) => CHAPTER_ORDER.includes(c))) return null;
-  const { days, intro } = CHAPTERS[s.chapter];
-  if ((days && s.day >= days.length) || s.beat >= intro.length) return null;
-  if (s.step === 'end' && !days) return null;
-  if (!Array.isArray(s.offers) || !s.offers.every(fair)) return null;
-  if (!replays(s)) return null;
-  const { chapter, step, beat, day, offers, choice, saved, run, done, seed } = s;
-  return { chapter, step, beat, day, offers, choice: step === 'result' ? choice : null, saved, run, done, seed };
+  const all = (list, keys) => Array.isArray(list) && list.every((item) => item && keys.every((k) => whole(item[k])));
+  const tally = (o) => o && typeof o === 'object' && Object.entries(o).every(([k, n]) => CHAPTER_ORDER.includes(k) && whole(n));
+  if (!s || !CHAPTER_ORDER.includes(s.chapter) || !['intro', 'play', 'end'].includes(s.step)) return null;
+  if (![s.round, s.seed, s.beat, s.day, s.rupees, s.dollars].every(whole) || !Number.isInteger(s.push)) return null;
+  if (!all(s.orders, ['id', 'dollars', 'rupees', 'left', 'asks', 'limit']) || !all(s.due, ['dollars', 'days'])) return null;
+  if (!tally(s.best) || !tally(s.tries)) return null;
+  if (!Array.isArray(s.rates) || s.rates.length !== s.day || !s.rates.every(whole)) return null;
+  const { intro, days } = CHAPTERS[s.chapter];
+  if (s.beat >= intro.length || (s.step === 'end' ? s.day !== days : s.day >= days)) return null;
+  const { chapter, round, seed, step, beat, day, rupees, dollars, push, orders, due, rates, best, tries } = s;
+  return { chapter, round, seed, step, beat, day, rupees, dollars, push, orders, due, rates, best, tries };
 }
