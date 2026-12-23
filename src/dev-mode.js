@@ -184,9 +184,9 @@ export function startDevMode(APP) {
       out.textContent = [
         `version ${APP.version}, build ${APP.build}`,
         `theme ${document.documentElement.dataset.theme}`,
-        `year ${s.year + 1}, day ${s.day + 1}, ${s.step}${s.open ? ', open' : ''}, ${s.line.length} in line`,
-        `sign ₹${s.price}, town used to ₹${s.trend}, seed ${s.seed}`,
-        `₹${s.rupees}, $${s.dollars}, lamp ${s.flame}, hats ${s.hats}`,
+        `year ${s.year + 1}, day ${s.day + 1}, ${s.step}, ${s.line.length} in line`,
+        `price ₹${s.price}, town used to ₹${s.trend}, seed ${s.seed}`,
+        `₹${s.rupees}, $${s.dollars}, paid ₹${s.paid}, saved ₹${s.saved}`,
         `insets ${insets(probe).join(' ')}`,
         `display ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}`,
         `updates ${APP.updates.status}`,

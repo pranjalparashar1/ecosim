@@ -65,7 +65,7 @@ const HAIR_WASH = ['dark', 'clay', 'dark', 'dark'];
 
 /** Someone in the line. `look` picks one of four heads. Faces are drawn apart from bodies, so that they can change. */
 export const person = (look, clothes) => ({
-  wash: [[clothes, bell], [HAIR_WASH[look], HAIR[look]]],
+  wash: [[clothes, bell], ['skin', head], [HAIR_WASH[look], HAIR[look]]],
   ink: [bell, head, HAIR[look], ...EXTRAS[look], ...legs, ...arms],
 });
 
@@ -73,23 +73,17 @@ export const person = (look, clothes) => ({
 export const FIGURE = { wash: [['mist', bell]], ink: [bell, head, ...legs] };
 
 export const MEERA = {
-  wash: [['brick', bell], ['dark', HAIR[3]], ['ochre', oval(0, -28, 3)]],
+  wash: [['brick', bell], ['skin', head], ['dark', HAIR[3]], ['ochre', oval(0, -28, 3)]],
   ink: [bell, head, HAIR[3], ...legs, curve([-6, -30], [0, -25], [6, -30]), ...arms, dot(0, -45)],
 };
 export const KABIR = {
-  wash: [['moss', bell], ['dark', HAIR[0]]],
+  wash: [['moss', bell], ['skin', head], ['dark', HAIR[0]]],
   ink: [bell, head, HAIR[0], ...legs, line([0, -32], [0, -14]), dot(2, -26), dot(2, -20), ...arms, curve([-4, -38.5], [0, -40], [4, -38.5])],
 };
 /** Nani: white hair in a bun, glasses, a shawl, and a bag packed for the hills. */
 export const NANI = {
-  wash: [['ochre', bell], ['card', HAIR[2]], ['clay', loop([-8, -30], [0, -33], [8, -30], [10, -18], [0, -14], [-10, -18])], ['brick', box(12, -12, 15, 11)]],
+  wash: [['ochre', bell], ['skin', head], ['pale', HAIR[2]], ['clay', loop([-8, -30], [0, -33], [8, -30], [10, -18], [0, -14], [-10, -18])], ['brick', box(12, -12, 15, 11)]],
   ink: [bell, head, HAIR[2], ...EXTRAS[2], ...legs, ...arms, oval(-3, -41, 2.6), oval(3, -41, 2.6), line([-0.6, -41], [0.6, -41]), curve([-3, -36.5], [0, -34.8], [3, -36.5]), curve([-9, -26], [0, -16], [9, -26]), box(12, -12, 15, 11), curve([16, -12], [19.5, -17], [23, -12])],
-};
-const brim = loop([-12, -46], [0, -49], [12, -46], [0, -44]);
-const crown = shape([-7, -47], [-6, -55], [6, -55], [7, -47]);
-export const HAT = {
-  wash: [['dark', bell], ['dark', crown], ['dark', brim]],
-  ink: [bell, head, crown, brim, ...legs, ...arms, line([0, -30], [0, -10])],
 };
 export const FACE = {
   flat: { wash: [], ink: [dot(-3, -41), dot(3, -41), line([-2, -37], [2, -37])] },
@@ -97,7 +91,7 @@ export const FACE = {
   sad: { wash: [], ink: [dot(-3, -41), dot(3, -41), curve([-3, -36], [0, -38], [3, -36])] },
 };
 
-/* What people carry, held over their heads. About 20 across, around 0,0. */
+/* What people have come about, shown over their heads and beside their words. About 20 across, around 0,0. */
 const bars = { wash: [['sage', box(-8, 0, 4, 8)], ['sage', box(-2, -4, 4, 12)], ['sage', box(4, -8, 4, 16)]], ink: [box(-8, 0, 4, 8), box(-2, -4, 4, 12), box(4, -8, 4, 16), line([-10, 8], [10, 8])] };
 export const ITEMS = {
   gold: { wash: [['ochre', oval(0, 0, 9)]], ink: [oval(0, 0, 9), oval(0, 0, 5.5), dot(0, -7), dot(6, 4), dot(-6, 4)] },
@@ -116,15 +110,43 @@ export const ITEMS = {
 /* ---------- The counter ---------- */
 
 export const YOU = {
-  wash: [['sage', loop([-13, 0], [-11, -22], [0, -26], [11, -22], [13, 0])], ['dark', loop([-10, -32], [-9, -42], [0, -46], [9, -42], [10, -32], [6, -39], [-6, -39])]],
+  wash: [['sage', loop([-13, 0], [-11, -22], [0, -26], [11, -22], [13, 0])], ['skin', oval(0, -34, 9)], ['dark', loop([-10, -32], [-9, -42], [0, -46], [9, -42], [10, -32], [6, -39], [-6, -39])]],
   ink: [curve([-13, 0], [-11, -22], [0, -26], [11, -22], [13, 0]), oval(0, -34, 9), loop([-10, -32], [-9, -42], [0, -46], [9, -42], [10, -32], [6, -39], [-6, -39]), dot(-3, -34), dot(3, -34), curve([-3, -30.5], [0, -28.5], [3, -30.5])],
 };
 /** The desk stands on 0,0 and is 92 wide. */
 export const DESK = {
-  wash: [['wood', shape([-42, -50], [42, -50], [44, 0], [-44, 0])]],
+  // Laid down three times, so whoever stands behind doesn't show through.
+  wash: ['mist', 'mist', 'wood'].map((colour) => [colour, shape([-42, -50], [42, -50], [44, 0], [-44, 0])]),
   ink: [shape([-46, -58], [46, -58], [48, -50], [-48, -50]), line([-42, -50], [-44, 0], [44, 0], [42, -50])],
 };
-/** A clay lamp, and its flame, which sits on 0,0. */
+const AWNING = [[-60, -118], [60, -118], [48, -138], [-48, -138]];
+const posts = [line([-52, -118], [-50, 0]), line([52, -118], [50, 0])];
+const stripes = [-24, 0, 24].map((x) => line([x, -138], [x * 1.25, -118]));
+/** The roof over the counter: first with a hole that drips into a bucket, then whole. Both stand on the desk's 0,0. */
+export const ROOF = {
+  leaking: {
+    wash: [['clay', shape([-60, -118], [16, -118], [21, -126], [17, -138], [-48, -138])], ['clay', shape([40, -118], [60, -118], [48, -138], [38, -138], [35, -128])], ['sage', shape([25, -70], [45, -70], [42, -58], [28, -58])]],
+    ink: [shape([-60, -118], [16, -118], [21, -126], [17, -138], [-48, -138]), shape([40, -118], [60, -118], [48, -138], [38, -138], [35, -128]), ...posts, stripes[0], line([0, -138], [0, -118]), shape([25, -70], [45, -70], [42, -58], [28, -58]), curve([25, -70], [35, -80], [45, -70]), line([30, -110], [29, -104]), line([34, -98], [33, -92]), line([31, -87], [30, -81])],
+  },
+  mended: { wash: [['brick', shape(...AWNING)]], ink: [shape(...AWNING), ...posts, ...stripes] },
+};
+/** The painted sign that hangs on the roof, and Nani's scooter, which stands on 0,0. */
+export const BOARD = {
+  wash: [['ochre', box(-30, -160, 60, 20)]],
+  ink: [box(-30, -160, 60, 20), line([-19, -156], [-9, -156]), line([-19, -152.5], [-9, -152.5]), curve([-16, -156], [-10, -154], [-13, -150], [-19, -150]), line([-18, -150], [-11, -143.5]), curve([18, -154], [13, -156], [10, -152], [14, -150], [18, -147], [14, -144], [9, -146]), line([14, -158], [14, -142]), line([-4, -152], [4, -152]), line([4, -148], [-4, -148])],
+};
+export const SCOOTER = {
+  wash: [['brick', loop([-15, -10], [-12, -18], [0, -18], [4, -8], [12, -8], [12, -5], [-14, -5]) ]],
+  ink: [oval(-11, -4, 4.5), oval(13, -4, 4.5), loop([-15, -10], [-12, -18], [0, -18], [4, -8], [12, -8], [12, -5], [-14, -5]), line([13, -8], [9, -26], [5, -27]), line([-14, -19], [0, -19]), oval(11, -20, 2)],
+};
+/** What is being saved for. 28 by 28. */
+export const GOAL_ICONS = {
+  roof: { wash: [['clay', shape([3, 14], [25, 14], [21, 6], [7, 6])]], ink: [shape([3, 14], [25, 14], [21, 6], [7, 6]), line([5, 14], [5, 25]), line([23, 14], [23, 25]), line([14, 6], [14, 14])] },
+  board: { wash: [['ochre', box(3, 9, 22, 12)]], ink: [box(3, 9, 22, 12), line([8, 9], [14, 3], [20, 9]), line([8, 15], [20, 15])] },
+  scooter: { wash: [], ink: [oval(7, 22, 3.5), oval(22, 22, 3.5), line([10, 22], [18, 22], [21, 18], [18, 6], [14, 5]), line([4, 17], [6, 11], [13, 11], [15, 20])] },
+  lights: { wash: [['ochre', loop([14, 16], [10, 11], [14, 3], [18, 11])]], ink: [loop([14, 16], [10, 11], [14, 3], [18, 11]), loop([4, 17], [14, 19], [24, 17], [20, 24], [14, 25], [8, 24])] },
+};
+/** A clay lamp, and its flame, which sits on 0,0. They come out at Diwali. */
 export const LAMP = {
   wash: [['clay', loop([-13, 2], [0, 5], [15, 0], [10, 10], [0, 13], [-9, 10])]],
   ink: [loop([-13, 2], [0, 5], [15, 0], [10, 10], [0, 13], [-9, 10]), curve([-13, 2], [0, -1], [15, 0])],

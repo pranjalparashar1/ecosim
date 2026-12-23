@@ -1,10 +1,12 @@
 // Plays the built game in a real browser. Run npm run build first.
-// Checks on every step: no scrolling, 44 pt targets, a direction beside the rate,
-// and the news, the scene and the buttons each keeping to their own space.
+// Checks on every step: no scrolling, 44 pt targets, words that fit, a bubble that points at whoever
+// is talking, and the words, the scene and the buttons each keeping to their own space.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { serve } from '../scripts/serve.mjs';
+import { GOALS } from '../src/town.js';
+import { BOTS } from './bots.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { server, url } = await serve('_site');
@@ -26,13 +28,16 @@ const faults = () => {
     if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) out.push(`${el.dataset.part} is off screen`);
   }
   if (document.getElementById('app').dataset.view === 'home') return out;
-  const boxes = [...document.querySelectorAll('.slip, .drawer, .sign, .panel .choice, .days, .icon')].filter(visible);
+  const boxes = [...document.querySelectorAll('.slip, .note-line, .drawer, .sign, .panel .choice, .goal, .icon')].filter(visible);
   boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => meets(box(a), box(b)) && out.push(`${a.className} meets ${b.className}`)));
-  for (const el of document.querySelectorAll('.slip p, .drawer b, .sign p *')) {
+  for (const el of document.querySelectorAll('.slip p, .drawer :is(b, small), .sign p *, .goal > :is(b:not(.gain), span), .note-line, .choice')) {
     const b = box(el);
-    const around = box(el.closest('.slip, .drawer, .sign'));
+    const around = box(el.closest('.slip, .drawer, .sign, .goal, .note-line, .choice'));
     if (b.left < around.left - 1 || b.right > around.right + 1 || b.bottom > around.bottom + 1) out.push(`“${el.textContent}” spills out`);
   }
+  for (const el of document.querySelectorAll('.goal, .goal > :is(b, span), .note-line, .choice')) if (el.scrollWidth > el.clientWidth + 1) out.push(`“${el.textContent}” is cut off`);
+  const bubble = document.querySelector('.voice');
+  if (bubble && !(parseFloat(bubble.style.getPropertyValue('--tail')) >= 20)) out.push('the bubble points at nobody');
   return out;
 };
 
@@ -64,29 +69,42 @@ async function start(page, name, address = url) {
   }
 }
 
-const settled = (page, day) => page.waitForFunction((d) => { const s = window.APP.state(); return s.step !== 'day' || s.day > d; }, day);
+/** Sets the price by tapping − or +. */
+async function setPrice(page, to) {
+  await page.evaluate((price) => {
+    const by = price - window.APP.state().price;
+    for (let n = 0; n < Math.abs(by); n++) document.querySelector(`[data-part="${by > 0 ? 'more' : 'less'}"]`).click();
+  }, to);
+  assert.equal((await state(page)).price, to);
+}
 
-/** Plays up to `days` days, setting the sign each morning to `price`. */
-async function playDays(page, days, name, price) {
-  for (let i = 0; i < days; i++) {
+/** One customer's turn, or one tap on a page without a customer. */
+async function turn(page, bot) {
+  const s = await state(page);
+  if (s.step !== 'deal') { await tap(page, 'next'); return; }
+  const price = BOTS[bot](s);
+  if (price !== null && await page.isVisible('[data-part="more"]')) await setPrice(page, price);
+  if (await page.isDisabled('[data-part="offer"]')) await setPrice(page, s.price + 5);
+  await tap(page, price === null && await page.isVisible('[data-part="pass"]') ? 'pass' : 'offer');
+  await page.waitForFunction(() => !document.querySelector('.counter[data-answering]'));
+}
+
+/** Plays until `done` says so, checking every screen on the way. */
+async function playUntil(page, bot, name, done) {
+  for (;;) {
     const s = await state(page);
-    if (s.step !== 'day') return;
-    assert.deepEqual(await page.evaluate(faults), [], `${name}, day ${s.day + 1}`);
-    const by = price - s.price;
-    for (let n = 0; n < Math.abs(by); n++) await page.click(`[data-part="${by > 0 ? 'more' : 'less'}"]`);
-    assert.equal((await state(page)).price, price);
-    await page.click('[data-part="shutter"]');
-    await settled(page, s.day);
+    if (done(s)) return s;
+    assert.deepEqual(await page.evaluate(faults), [], `${name}, day ${s.day + 1}, ${s.step}, ${await page.textContent('[data-part="news"]')}`);
+    await turn(page, bot);
   }
 }
 
-async function year({ name, size, scheme, price, ends }) {
+async function year({ name, size, scheme, bot, ends }) {
   const page = await newPage({ viewport: size, colorScheme: scheme, hasTouch: true });
   await start(page, name);
-  await playDays(page, 10, name, price);
-  await page.waitForSelector('[data-part="next"]');
-  const { step } = await state(page);
+  const { step, saved } = await playUntil(page, bot, name, (s) => ['done', 'short'].includes(s.step));
   if (ends) assert.equal(step, ends);
+  assert.equal(step === 'done', saved >= GOALS[0].cost);
   assert.deepEqual(await page.evaluate(faults), [], `${name}, the end`);
   await tap(page, 'notebook');
   assert.ok(await page.isVisible('[data-part="book"] .met'));
@@ -94,7 +112,8 @@ async function year({ name, size, scheme, price, ends }) {
   await tap(page, 'close-book');
   await tap(page, 'next');
   const after = await state(page);
-  assert.deepEqual([after.step, after.day, after.year], ['day', 0, step === 'diwali' ? 1 : 0]);
+  assert.deepEqual([after.step, after.day, after.year], step === 'done' ? ['intro', 0, 1] : ['deal', 0, 0]);
+  assert.deepEqual(await page.evaluate(faults), [], `${name}, the next year`);
   console.log(`✓ ${name}: ${step}`);
   await page.context().close();
 }
@@ -102,48 +121,36 @@ async function year({ name, size, scheme, price, ends }) {
 async function saving() {
   const page = await newPage({ viewport: { width: 375, height: 667 } });
   await start(page, 'saving');
-  await playDays(page, 2, 'saving', 91);
+  await playUntil(page, 'haggler', 'saving', (s) => s.day === 2 && s.step === 'deal');
   await page.click('[data-part="more"]');
   const before = await state(page);
-  assert.deepEqual([before.day, before.price], [2, 92]);
   await page.reload();
   assert.match(await page.textContent('[data-part="play"]'), /Carry on/);
   await tap(page, 'play');
-  assert.deepEqual(await state(page), before, 'the same place after a reload');
+  assert.deepEqual(await state(page), { ...before, last: null }, 'the same place after a reload');
 
   // A press is cancelled when the finger slides off.
-  const shutter = page.locator('[data-part="shutter"]');
-  const box = await shutter.boundingBox();
+  const button = page.locator('[data-part="offer"]');
+  const box = await button.boundingBox();
+  await page.waitForTimeout(310);
   await page.mouse.move(box.x + 20, box.y + 20);
   await page.mouse.down();
-  assert.ok(await shutter.evaluate((el) => el.classList.contains('is-pressed')));
+  assert.ok(await button.evaluate((el) => el.classList.contains('is-pressed')));
   await page.mouse.move(box.x + 20, box.y - 300);
   await page.mouse.up();
-  assert.equal((await state(page)).open, false, 'a cancelled press does nothing');
+  assert.deepEqual((await state(page)).line, before.line, 'a cancelled press does nothing');
 
-  // The keyboard moves the sign, and holding + keeps it going.
+  // The keyboard moves the price, and holding + keeps it going.
   await page.keyboard.press('ArrowUp');
-  assert.equal((await state(page)).price, 93);
+  assert.equal((await state(page)).price, before.price + 1);
   const more = await page.locator('[data-part="more"]').boundingBox();
   await page.mouse.move(more.x + 20, more.y + 20);
   await page.mouse.down();
-  await page.waitForFunction(() => window.APP.state().price > 95);
+  await page.waitForFunction((n) => window.APP.state().price > n, before.price + 3);
   await page.mouse.up();
   const { price } = await state(page);
   await page.waitForTimeout(250);
   assert.equal((await state(page)).price, price, 'it stops when let go');
-
-  // While the counter is open the sign moves ₹1 a person. Pause holds the line.
-  await page.evaluate(() => { window.APP.pace = 400; });
-  const { line } = await state(page);
-  await shutter.click();
-  await page.waitForFunction((n) => window.APP.state().line.length < n, line.length);
-  await page.click('[data-part="less"]');
-  assert.ok(await page.isDisabled('[data-part="less"]'), 'one step for each person');
-  await shutter.click();
-  const held = (await state(page)).line.length;
-  await page.waitForTimeout(600);
-  assert.equal((await state(page)).line.length, held, 'nobody steps up while paused');
 
   // A new game takes two taps, and starts at the first line with an empty notebook.
   await tap(page, 'home');
@@ -155,23 +162,37 @@ async function saving() {
   assert.deepEqual([fresh.step, fresh.beat, fresh.day, fresh.book], ['intro', 0, 0, { people: {}, news: {} }]);
   await tap(page, 'home');
   assert.equal(await page.locator('[data-part="new-game"]').count(), 0, 'nothing to start over');
-  console.log('✓ saving, press, keyboard, pause and new game');
+  console.log('✓ saving, press, keyboard and new game');
   await page.context().close();
 }
 
-/** With motion on, faces and numbers answer every tap at once. */
-async function quick() {
+/** The first two customers: one control at a time, each answer stays up long enough to read, and a tap skips it. */
+async function firstMinute() {
   const page = await newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' });
-  await start(page, 'quick');
-  const label = () => page.getAttribute('[data-part="scene"]', 'aria-label');
-  assert.match(await label(), /1 smiling, 0 unsure, 1 frowning/);
+  await start(page, 'first minute');
+  await page.evaluate(() => { window.APP.pace = 900; });
+  const words = () => page.textContent('[data-part="news"]');
+  const shows = (part) => page.isVisible(`[data-part="${part}"]`);
+  assert.match(await words(), /Kabir/);
+  assert.deepEqual([await shows('more'), await shows('pass'), await shows('dollars'), await shows('notebook')], [false, false, false, false]);
+  await tap(page, 'offer');
+  assert.match(await words(), /Deal/);
+  assert.ok(await shows('dollars'), 'the dollars appear with the first purchase');
+  await page.waitForFunction(() => /Meera/.test(document.querySelector('[data-part="news"]').textContent));
+  assert.ok(await page.isDisabled('[data-part="offer"]'), 'she must be asked for more than was paid');
   const shown = await page.evaluate(() => Array.from({ length: 6 }, () => {
-    document.querySelector('[data-part="less"]').click();
-    return document.querySelector('[data-part="price"]').textContent;
+    document.querySelector('[data-part="more"]').click();
+    return `${document.querySelector('[data-part="price"]').textContent} ${document.querySelector('[data-part="offer"]').textContent}`;
   }));
-  assert.deepEqual(shown, ['₹96', '₹95', '₹94', '₹93', '₹92', '₹91']);
-  assert.match(await label(), /2 smiling, 0 unsure, 0 frowning/);
-  console.log('✓ quick taps');
+  assert.deepEqual([shown[0], shown[5]], ['₹86 Sell $100 for ₹8,600', '₹91 Sell $100 for ₹9,100'], 'every tap shows at once');
+  await page.evaluate(() => { window.APP.pace = 60000; });
+  await tap(page, 'offer');
+  assert.equal(await page.textContent('[data-part="note"]'), 'Paid ₹85, sold at ₹91. ₹600 earned.');
+  assert.match(await page.textContent('[data-part="goal"]'), /₹600 of ₹20,000/);
+  await page.waitForTimeout(310);
+  await page.click('[data-part="note"]');
+  assert.match(await words(), /₹600 earned today/, 'a tap skips the wait');
+  console.log('✓ the first minute');
   await page.context().close();
 }
 
@@ -223,11 +244,11 @@ async function offlineAndUpdate() {
   execFileSync(process.execPath, ['scripts/build.mjs', 'second-build']);
   await page.evaluate(() => window.APP.updates.check());
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting);
-  await playDays(page, 2, 'update', 91);
+  await playUntil(page, 'haggler', 'update', (s) => s.day === 2);
   assert.equal(await build(), first, 'an update never interrupts a day');
   await Promise.all([page.waitForEvent('load'), tap(page, 'home')]);
   await page.waitForFunction(() => window.APP?.build === 'second-build');
-  assert.deepEqual([(await state(page)).day, (await state(page)).step], [2, 'day'], 'the reload keeps the place');
+  assert.deepEqual([(await state(page)).day, (await state(page)).step], [2, 'morning'], 'the reload keeps the place');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.curtain), undefined);
   console.log('✓ offline play, and an update that waits for the home screen');
   await context.close();
@@ -238,19 +259,18 @@ async function oneFile() {
   const requests = [];
   page.on('request', (r) => requests.push(r.url()));
   await start(page, 'one file', new URL('the-dollar-counter.html', url).href);
-  await playDays(page, 2, 'one file', 91);
+  await playUntil(page, 'haggler', 'one file', (s) => s.day === 2);
   assert.deepEqual(requests.filter((r) => !r.startsWith('data:')).length, 1, 'the one-file build asks for nothing else');
   console.log('✓ the one-file build');
   await page.context().close();
 }
 
 const checks = {
-  small: () => year({ name: '360 wide, ₹90 all year', size: { width: 360, height: 640 }, scheme: 'light', price: 90 }),
-  night: () => year({ name: '393 wide, dark, far too dear', size: { width: 393, height: 852 }, scheme: 'dark', price: 110, ends: 'out' }),
-  laptop: () => year({ name: 'laptop, far too cheap', size: { width: 1280, height: 800 }, scheme: 'light', price: 74, ends: 'out' }),
-  sideways: () => year({ name: 'on its side, ₹92 all year', size: { width: 852, height: 393 }, scheme: 'dark', price: 92 }),
-  quick,
-  saving, developerMode, oneFile,
+  small: () => year({ name: '360 wide, listening', size: { width: 360, height: 640 }, scheme: 'light', bot: 'haggler' }),
+  night: () => year({ name: '393 wide, dark, only tapping', size: { width: 393, height: 852 }, scheme: 'dark', bot: 'tapper', ends: 'short' }),
+  laptop: () => year({ name: 'laptop, dark, reading the news', size: { width: 1280, height: 800 }, scheme: 'dark', bot: 'reader' }),
+  sideways: () => year({ name: 'on its side, listening', size: { width: 852, height: 393 }, scheme: 'dark', bot: 'haggler' }),
+  firstMinute, saving, developerMode, oneFile,
 };
 
 // Run some of them by name: npm run e2e -- saving laptop

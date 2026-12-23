@@ -1,29 +1,27 @@
-// Who lives in the town, what happens to it, and the few lines of story. Data only.
-// None of this is ever explained to the player. They see who walks up, what is in their hands,
-// and whose faces fall when the price moves. At most eight words are shown at a time.
+// Who lives in the town, what happens to it, and everything anyone says. Data only.
+// How to play is always said plainly. Why the price moves is never said: the player finds that out.
+// At most eight words are said at a time.
 
 export const NOTE = 100; // dollars in one note
 export const DAYS = 10; // from one Diwali to the next
 export const CALM = 90; // the price a quiet town settles at in the first year
 
 /* The people. `side` is what they come for: 'wants' dollars, or 'brings' them.
-   `usual` is how many come on a quiet day. `from` and `to` are the prices, in rupees over a calm one,
-   between which their patience runs out: someone who wants dollars leaves above theirs,
-   and someone who brings dollars leaves below theirs.
-   `shop` ties them to Meera's or Kabir's shop, which grows or shrinks with the price. */
+   `usual` is how many come on a quiet day. `eager` is how many rupees further than most they will go.
+   `shop` ties them to Meera's or Kabir's shop, which grows or shrinks with the price.
+   `says` is how they ask. {n} is the amount. It tells who they are, never why the price moves. */
 export const PEOPLE = {
-  gold: { side: 'wants', usual: 1.4, from: -4, to: 11, shop: 'meera' },
-  oil: { side: 'wants', usual: 1.2, from: 3, to: 23 },
-  trip: { side: 'wants', usual: 0.8, from: -4, to: 12 },
-  phone: { side: 'wants', usual: 0.6, from: -5, to: 7, shop: 'meera' },
-  shirts: { side: 'brings', usual: 1.4, from: -9, to: 5, shop: 'kabir' },
-  laptop: { side: 'brings', usual: 1, from: -13, to: 4 },
-  camera: { side: 'brings', usual: 0.6, from: -9, to: 5 },
-  letter: { side: 'brings', usual: 0.6, from: -19, to: -3 },
-  rice: { side: 'brings', usual: 0.4, from: -9, to: 5, shop: 'kabir' },
-  investor: { side: 'brings', usual: 0, from: -7, to: 6 },
-  leaving: { side: 'wants', usual: 0, from: 3, to: 19 },
-  hat: { side: 'either', usual: 0, from: 0, to: 0 },
+  gold: { side: 'wants', usual: 1.2, eager: 0, shop: 'meera', says: 'I need {n} for gold.' },
+  oil: { side: 'wants', usual: 1, eager: 4, says: 'I need {n} for oil.' },
+  trip: { side: 'wants', usual: 0.6, eager: 0, says: 'I’m flying to London. {n}, please.' },
+  phone: { side: 'wants', usual: 0.4, eager: 0, shop: 'meera', says: 'I need {n} for foreign phones.' },
+  shirts: { side: 'brings', usual: 1.2, eager: 0, shop: 'kabir', says: 'I sold shirts abroad. Buy my {n}?' },
+  laptop: { side: 'brings', usual: 0.9, eager: 0, says: 'New York pays me to code. Buy {n}?' },
+  camera: { side: 'brings', usual: 0.5, eager: 1, says: 'I’m here on holiday. Buy my {n}?' },
+  letter: { side: 'brings', usual: 0.5, eager: 4, says: 'My son abroad sent me {n}. Buy it?' },
+  rice: { side: 'brings', usual: 0.3, eager: 0, shop: 'kabir', says: 'I sold rice abroad. Buy my {n}?' },
+  investor: { side: 'brings', usual: 0, eager: 1, says: 'I’m investing in India. Buy my {n}?' },
+  leaving: { side: 'wants', usual: 0, eager: 4, says: 'I’m taking my money home. {n}, please.' },
 };
 
 /** News, and how many more of each kind of person it sends over the next days. `line` never says what follows. */
@@ -49,17 +47,39 @@ export const EVENTS = {
 export const WAVES = [0.25, 1, 1, 0.5];
 
 /** The first year's news is always the same, starting gently. Later years are dealt. */
-export const FIRST_YEAR = [null, null, 'wedding', 'oilUp', null, 'coders', 'shirts', null, 'scare', null];
+export const FIRST_YEAR = [null, null, null, 'wedding', null, 'oilUp', null, 'coders', null, null];
 
-/** The first two mornings are set by hand: Meera and Kabir come first, and they pull the price opposite ways. */
+/** The first two days are set by hand, while Nani is there to help. `limit` is as far as they will go. */
 export const FIRST_LINES = [
-  [{ who: 'shirts', limit: 84, name: 'Kabir' }, { who: 'gold', limit: 94, name: 'Meera' }],
-  [{ who: 'gold', limit: 95, name: 'Meera' }, { who: 'letter', limit: 80 }, { who: 'trip', limit: 93 }, { who: 'shirts', limit: 86, name: 'Kabir' }],
+  [{ who: 'shirts', limit: 82, name: 'Kabir' }, { who: 'gold', limit: 95, name: 'Meera' }],
+  [{ who: 'letter', limit: 77 }, { who: 'trip', limit: 96 }, { who: 'shirts', limit: 83, name: 'Kabir' }, { who: 'gold', limit: 93, name: 'Meera' }],
 ];
-export const FIRST_PRICE = 97;
+export const FIRST_PRICE = 85; // what Nani pays
 
-export const STORY = {
-  intro: ['Nani is off to the hills.', 'Her counter is yours. Keep the lamp lit.'],
-  diwali: 'Diwali! The lamp still burns.',
-  out: 'The lamp went out.',
+/** What each year is spent saving for. The last one repeats. `year` lines are Nani's. */
+export const GOALS = [
+  { key: 'roof', name: 'the roof', cost: 20000, bought: 'The new roof is paid for!' },
+  { key: 'board', name: 'a painted sign', cost: 26000, bought: 'The painted sign is paid for!', ask: 'Now, a painted sign. It costs {n}.' },
+  { key: 'scooter', name: 'a scooter', cost: 28000, bought: 'The scooter is paid for!', ask: 'Now, a scooter for me! It costs {n}.' },
+  { key: 'lights', name: 'Diwali lights', cost: 30000, bought: 'The Diwali lights are paid for!', ask: 'Now, lights for Diwali. They cost {n}.' },
+];
+
+export const SAYS = {
+  intro: ['Come, help me at my dollar counter.', 'We need {n} for a roof by Diwali.', 'We buy dollars, then sell them for more.'],
+  buy: 'Buy his dollars.',
+  sell: 'Now ask for more than you paid.',
+  less: 'Try paying a little less this time.',
+  bye: 'You’ve got this. I’m off to the hills.',
+};
+
+/** How a customer answers a price, by how far off it is, or by how much room was left when they take it. */
+export const REPLIES = {
+  wants: { little: 'A little too much.', much: 'Too much.', far: 'Far too much!' },
+  brings: { little: 'A little too low.', much: 'Too low.', far: 'Far too low!' },
+  last: 'Last try.',
+  gone: 'No, I’ll go elsewhere.',
+  refused: 'Oh. Another day, then.',
+  glad: 'Wonderful! Deal!',
+  fine: 'Deal.',
+  just: 'Hmm. All right, deal.',
 };
