@@ -94,7 +94,7 @@ export const rateOf = (state) => rateFor(crowdOf(state));
 /** The rate the day before, to say which way the rupee moved. */
 export const rateBefore = (state) => state.rates.at(-1) ?? rateFor({ wanted: 0, offered: 0 });
 export const buyCost = (state) => NOTE * rateOf(state);
-export const sellSize = (state) => Math.min(NOTE, state.dollars);
+export const sellSize = (state) => Math.min(NOTE, state.dollars || NOTE); // with nothing in hand, what a note would fetch
 export const sellPay = (state) => sellSize(state) * (rateOf(state) - 1);
 
 /* ---------- Customers ---------- */
@@ -178,10 +178,10 @@ export function orderCopy(state, order) {
   };
 }
 
-/** The day's news, or a quiet day. */
+/** The day's news, or nothing on a quiet day. */
 export function newsOf(state) {
   const key = calendar(state).news[state.day];
-  return key ? { art: EVENTS[key].art, text: EVENTS[key].news } : { art: 'tea', text: 'A quiet day.' };
+  return key ? { art: EVENTS[key].art, text: EVENTS[key].news } : {};
 }
 
 /** The small line under the news: a nudge the first time round, or else what people whisper about tomorrow. */
@@ -219,11 +219,8 @@ export function noteOf(state, chapter) {
   return `${best >= goal ? 'Goal met' : 'Best'}: ${inr(best)}`;
 }
 
-/** How a chapter closed, in two lines. */
-export function endCopy(state) {
-  const gap = goalOf(state) - state.rupees;
-  return [`You ended with ${inr(state.rupees)}.`, gap > 0 ? `${inr(gap)} more would have done it.` : `The goal was ${inr(goalOf(state))}.`];
-}
+/** How far a chapter ended from its goal, or nothing if it got there. */
+export const shortBy = (state) => (won(state) ? '' : `${inr(goalOf(state) - state.rupees)} short of the goal.`);
 
 /* ---------- Moves ---------- */
 

@@ -4,10 +4,10 @@ import { CHAPTERS, CHAPTER_ORDER, NOTE } from './days.js';
 import { h, play, reduceMotion, s, toast } from './dom.js';
 import { inr, usd } from './format.js';
 import {
-  COMMITS, buyCost, endCopy, face, goalOf, moods, newGame, newsOf, noteOf, orderCopy, people, rateBefore, rateOf,
-  reduce, restore, roleOf, sellPay, sellSize, whisper, won,
+  COMMITS, buyCost, face, goalOf, moods, newGame, newsOf, noteOf, orderCopy, people, rateBefore, rateOf,
+  reduce, restore, roleOf, sellPay, sellSize, shortBy, whisper, won,
 } from './game.js';
-import { CUSTOMERS, FACE, NEWS, POT } from './pictures.js';
+import { CUSTOMERS, FACE, NEWS } from './pictures.js';
 import { trackPresses } from './press.js';
 import { line, traceAll } from './sketch.js';
 import { createStage, draw, startBreathing } from './stage.js';
@@ -51,21 +51,18 @@ function commit(action) {
 
 const root = document.getElementById('app');
 const stage = createStage();
-const potCoin = s('circle', { class: 'pot-coin', cx: 26, cy: 14, r: 5 });
-const pot = s('svg', { class: 'pot', viewBox: '0 0 52 52', 'aria-hidden': 'true' }, potCoin, draw(POT));
 const cash = h('b', { class: 'cash' });
 const goal = h('span', { class: 'faint' });
 const dollars = h('b', { class: 'dollars' });
 const coming = h('span', { class: 'faint' });
-const purse = h('div', { class: 'purse', 'data-part': 'purse' }, pot, h('div', {}, cash, goal), h('div', { class: 'held' }, dollars, coming));
+const purse = h('div', { class: 'purse', 'data-part': 'purse' }, h('div', {}, cash, goal), h('div', { class: 'held' }, dollars, coming));
 const path = s('svg', { class: 'path', viewBox: '0 0 200 32', role: 'img', 'data-part': 'days' });
 const news = h('section', { class: 'news', 'data-part': 'news', 'aria-live': 'polite' });
 const acts = h('section', { class: 'acts', 'data-part': 'actions', 'aria-live': 'polite' });
 const chapterList = h('nav', { class: 'chapters', 'aria-label': 'Chapters' });
-const tagline = h('p', { class: 'tagline' }, 'A little game about the rupee.');
+const name = h('h1', { class: 'name' }, 'The Dollar Counter');
 const home = h('section', { class: 'home', 'data-part': 'home-screen' },
-  h('h1', { class: 'name' }, 'The Dollar Counter'),
-  tagline,
+  name,
   chapterList,
   h('button', { class: 'version', type: 'button', 'data-part': 'version', onclick: versionTapped }, `Version ${VERSION}`));
 
@@ -86,7 +83,7 @@ function fit() {
   const screen = { width: innerWidth, height: innerHeight };
   const box = { left: 0, right: innerWidth };
   if (root.dataset.view === 'home') {
-    stage.fit({ ...box, top: tagline.getBoundingClientRect().bottom, bottom: chapterList.getBoundingClientRect().top }, screen);
+    stage.fit({ ...box, top: name.getBoundingClientRect().bottom, bottom: chapterList.getBoundingClientRect().top }, screen);
   } else if (onItsSide.matches) {
     stage.fit({ left: 0, right: acts.offsetLeft, top: news.offsetTop, bottom: innerHeight }, screen);
   } else {
@@ -126,7 +123,8 @@ function drawTop(still) {
   goal.textContent = `of ${inr(goalOf(state))}`;
   const due = state.due.reduce((sum, d) => sum + d.dollars, 0);
   tell(dollars, usd(state.dollars), still);
-  coming.textContent = due ? `+${usd(due)} soon` : 'in hand';
+  coming.textContent = due ? `+${usd(due)} soon` : '';
+  dollars.parentElement.hidden = !state.dollars && !due;
   drawPath();
 }
 
@@ -150,20 +148,20 @@ function button(label, { part, onpick, className = 'choice', ...rest }) {
 const appear = (el, distance = 10) =>
   play(el, [{ opacity: 0, transform: `translateY(${distance}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE_OUT });
 
-function showNews(text, art, small = '') {
-  const said = `${text}${small}`;
-  if (news.dataset.said === said) return;
-  // The small line can change by itself, and then the slip stays where it is.
-  if (small && news.dataset.said?.startsWith(text) && news.querySelector('.whisper')) {
-    news.querySelector('.whisper').textContent = small;
-  } else {
-    const slip = h('div', { class: 'slip' },
+/** The slip at the top: the news with a whisper under it, or one line alone. Nothing to say means no slip. */
+function showNews({ art, text, small }) {
+  const [main, under] = text ? [text, small] : [small, ''];
+  const page = [state.chapter, state.round, state.step, state.beat, state.day].join();
+  const shape = [page, art, Boolean(main), Boolean(under)].join();
+  if (news.dataset.shape !== shape) {
+    news.dataset.shape = shape;
+    news.replaceChildren(...(main ? [h('div', { class: 'slip' },
       art && s('svg', { viewBox: '0 0 80 80', 'aria-hidden': 'true' }, draw(NEWS[art], 21)),
-      h('div', {}, h('p', {}, text), h('p', { class: 'whisper' }, small)));
-    news.replaceChildren(slip);
-    appear(slip, -12);
+      h('div', {}, h('p'), under && h('p', { class: 'whisper' })))] : []));
+    if (main) appear(news.firstChild, -12);
   }
-  news.dataset.said = said;
+  const lines = news.querySelectorAll('p');
+  [main, under].forEach((line, i) => { if (line && lines[i].textContent !== line) lines[i].textContent = line; });
 }
 
 function showActs(...content) {
@@ -187,7 +185,7 @@ function trade({ part }, label) {
 const sellWord = h('span');
 const buy = trade({ part: 'buy' }, h('span', {}, `Buy ${usd(NOTE)}`));
 const sell = trade({ part: 'sell' }, sellWord);
-const endDay = button('End the day', { part: 'sleep', className: 'choice sleep', onpick: () => act({ type: 'sleep' }) });
+const endDay = button('End the day', { part: 'sleep', className: 'choice primary', onpick: () => act({ type: 'sleep' }) });
 const shop = h('div', { class: 'shop' },
   h('div', { class: 'slots', 'data-part': 'customers' }, slots.map(({ el }) => el)),
   h('div', { class: 'trades' }, sell.el, buy.el, endDay));
@@ -209,7 +207,9 @@ function drawCustomers(action) {
   for (const slot of slots) {
     if (slot.id === null || waiting.has(slot.id)) continue;
     slot.id = null;
-    const bye = action.type === 'serve' ? 'Thank you!' : action.type === 'ask' ? 'Walked off.' : 'Gave up waiting.';
+    slot.el.replaceChildren();
+    if (action.type === 'serve') continue;
+    const bye = action.type === 'ask' ? 'Walked off.' : 'Gave up waiting.';
     const note = h('p', { class: 'bye' }, bye);
     slot.el.replaceChildren(note);
     appear(note, 6);
@@ -241,21 +241,17 @@ function drawCustomers(action) {
 
 function drawShop(action = {}) {
   const role = roleOf(state);
-  const { art, text } = newsOf(state);
-  showNews(text, art, whisper(state));
+  showNews({ ...newsOf(state), small: whisper(state) });
   stage.market(people(state), rateOf(state), rateBefore(state));
   stage.feel(moods(state));
   drawCustomers(action);
   buy.sum.textContent = `−${inr(buyCost(state))}`;
   buy.el.disabled = state.rupees < buyCost(state);
-  sellWord.textContent = `Sell ${usd(sellSize(state) || NOTE)}`;
-  sell.sum.textContent = state.dollars ? `+${inr(sellPay(state))}` : 'none yet';
+  sellWord.textContent = `Sell ${usd(sellSize(state))}`;
+  sell.sum.textContent = `+${inr(sellPay(state))}`;
   sell.el.disabled = state.dollars === 0;
   if (action.type === 'buy' || action.type === 'sell') stage.swap(role, action.type === 'buy');
-  if (action.type === 'serve') {
-    stage.cheer(role);
-    play(potCoin, [{ transform: 'translateY(-14px)', opacity: 0 }, { transform: 'translateY(6px)', opacity: 1 }], { duration: 420, easing: 'ease-in' });
-  }
+  if (action.type === 'serve') stage.cheer(role);
 }
 
 /** Something is missing for this customer, so the button that gets it gives a nudge. */
@@ -287,8 +283,8 @@ function showIntro() {
   stage.show(last ? EVERYTHING : ['lead', 'counter'], roleOf(state));
   stage.feel({ importer: 'happy', exporter: 'happy' });
   stage.market(people(state), rateOf(state), rateBefore(state));
-  showNews(intro[state.beat].line);
-  showActs(button(last ? 'Open the shop' : 'Go on', { part: 'next', onpick: goOn }));
+  showNews({ text: intro[state.beat].line });
+  showActs(button(last ? 'Open the shop' : 'Go on', { part: 'next', className: 'choice primary', onpick: goOn }));
 }
 
 function showEnd() {
@@ -298,10 +294,9 @@ function showEnd() {
   stage.show(met ? [...EVERYTHING, 'other'] : EVERYTHING, roleOf(state));
   stage.feel({ importer: mood, exporter: mood });
   if (met) stage.cheer(roleOf(state));
-  showNews(met ? glad : lost, met ? art : 'tea');
-  const [sum, gap] = endCopy(state);
-  showActs(h('p', { class: 'said' }, h('b', {}, sum), h('span', {}, gap)),
-    button(met ? next : 'Try again', { part: 'next', onpick: goOn }));
+  showNews(met ? { text: glad, art } : { text: lost });
+  const gap = shortBy(state);
+  showActs(...[gap && h('p', { class: 'said' }, gap), button(met ? next : 'Try again', { part: 'next', className: 'choice primary', onpick: goOn })].filter(Boolean));
   updates?.tryApply();
 }
 
@@ -327,11 +322,10 @@ function resume() {
 /* ---------- Home ---------- */
 
 function drawHome() {
-  chapterList.replaceChildren(...CHAPTER_ORDER.map((id, i) => {
+  chapterList.replaceChildren(...CHAPTER_ORDER.map((id) => {
     const here = id === state.chapter;
     const note = noteOf(state, id);
     return button([
-      h('span', { class: 'chapter-number' }, `${i + 1}`),
       h('span', { class: 'chapter-title' }, CHAPTERS[id].title),
       note && h('span', { class: 'chapter-note' }, note),
     ], {

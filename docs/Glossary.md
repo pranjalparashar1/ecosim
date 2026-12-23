@@ -19,7 +19,7 @@ A chapter is ten days (eight on “Any day”) and ends at a festival. The **goa
 | `home-screen` | The first screen: the game's name, the three chapters and the version. |
 | `news` | The slip of paper at the top with the day's news and the whisper, or a line of the intro. |
 | `next` | The button that moves on: “Go on” in an intro, or the one that follows a chapter's end. |
-| `purse` | The money at the top left: rupees and the goal, dollars in hand and dollars on their way. |
+| `purse` | The money at the top left: rupees and the goal, then dollars in hand and on their way, once there are any. |
 | `scene` | The drawing of the counter, the sign, the crowds and the leads. |
 | `sell` | Sells $100 at ₹1 under the sign's price. The sign goes down ₹1. |
 | `sleep` | “End the day”. A night passes and tomorrow's news comes. |

@@ -25,7 +25,7 @@ Components use the tokens at the top of `styles.css` and never a literal colour.
 | Token | Use |
 | --- | --- |
 | `--bg`, `--surface` | The paper, and slips of paper that sit on it (news, buttons) |
-| `--fg`, `--muted`, `--line` | Ink, faint pencil, and the edge of a slip |
+| `--fg`, `--muted`, `--line` | Ink, faint pencil, and the edge of a slip. The one filled button on a screen is `--fg` |
 | `--accent` | Keyboard focus |
 | `--ochre`, `--clay`, `--brick` | Washes for gold, rupees, earth and Meera |
 | `--sage`, `--moss`, `--mist` | Washes for dollars, shirts and Kabir |
@@ -55,7 +55,7 @@ Only transform and opacity are animated. Nothing waits for an animation: the num
 | A trade | Rupees cross the counter one way and dollars the other | 420 ms |
 | Money changes | The number pops once | 280 ms |
 | A customer is served | The lead hops twice | 920 ms |
-| A customer arrives or goes | Their card rises in, or leaves a word (“Thank you!”, “Walked off.”) | 320 ms, 1.1 s |
+| A customer arrives or goes | Their card rises in, or leaves a word if it was not served (“Walked off.”) | 320 ms, 1.1 s |
 | Something is missing | The button that gets it shakes once | 260 ms |
 | Something new in the scene | Fades in | 600 ms |
 | Pressing | Scale to 0.97, springs back on release | 360 ms |
@@ -64,7 +64,7 @@ With reduced motion on, everything jumps to its end and the lines stop breathing
 
 ## Layout
 
-One page that never scrolls. The home screen has the name, Meera and Kabir standing in the town, and the three chapters as slips of paper. In a chapter the header (money and goal, the days as small suns, the house that goes home) sits at the top, the news slip under it, the shop at the bottom, and the scene fills the space between. The shop is a row of up to three customers over a row of three buttons: sell, buy, end the day. On a wide screen the scene keeps its size and shows more of the town on either side. On a phone held sideways the scene takes the left half and the words and buttons the right.
+One page that never scrolls. The home screen has the name, Meera and Kabir standing in the town, and the three chapters as slips of paper. In a chapter the header (money and goal, the days as small suns, the house that goes home) sits at the top, the news slip under it (none on a day with nothing to say), the shop at the bottom, and the scene fills the space between. The shop is a row of up to three customers over a row of three buttons: sell, buy, end the day. On a wide screen the scene keeps its size and shows more of the town on either side. On a phone held sideways the scene takes the left half and the words and buttons the right.
 
 ## Pacing
 
