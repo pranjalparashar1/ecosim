@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { CHAPTERS } from '../src/days.js';
 import { serve } from '../scripts/serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -104,7 +105,8 @@ async function chapter({ name, size, scheme, id, greedy }) {
   await playDays(page, 12, name, { greedy });
   assert.equal((await state(page)).step, 'end');
   assert.deepEqual(await page.evaluate(faults), [], `${name}, the end`);
-  assert.match(await page.textContent('.said'), /^You ended with ₹[\d,]+\./);
+  const { rupees } = await state(page);
+  assert.equal(await page.locator('.said').count(), rupees < CHAPTERS[id].goal ? 1 : 0, `${name}, says how far off a missed goal was`);
   await tap(page, '[data-part="next"]');
   assert.ok(['play', 'intro'].includes((await state(page)).step), `${name}, goes on after the end`);
   assert.deepEqual(await page.evaluate(faults), [], `${name}, after the end`);
@@ -201,7 +203,7 @@ async function developerMode() {
   await page.click('text=Close');
   await page.click('[data-part="next"]');
   assert.match(await page.textContent('.dev-panel'), /next\s+The button that moves on/);
-  assert.match(await page.textContent('.dev-panel'), /background-color: --surface/);
+  assert.match(await page.textContent('.dev-panel'), /background-color: --fg/);
   await page.click('.dev-panel >> text=Close');
   await page.click('.dev-dock');
   await page.click('text=Live state');

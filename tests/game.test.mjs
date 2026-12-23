@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAPTERS, CHAPTER_ORDER, EVENTS, NOTE, ROLES } from '../src/days.js';
 import {
-  asked, buyCost, calendar, endCopy, face, goalOf, missing, moods, newGame, newsOf, noteOf, orderCopy, people,
-  rateBefore, rateOf, reduce, restore, roleOf, sellPay, whisper, won, worth,
+  asked, buyCost, calendar, face, goalOf, missing, moods, newGame, newsOf, noteOf, orderCopy, people,
+  rateBefore, rateOf, reduce, restore, roleOf, sellPay, shortBy, whisper, won, worth,
 } from '../src/game.js';
 import { NEWS } from '../src/pictures.js';
 import { BOTS } from './bots.mjs';
@@ -160,6 +160,7 @@ test('every rupee is accounted for at the festival', () => {
 
 test('missing the target tries the story again with new news; meeting it moves on', () => {
   const lost = playOut(start('meera'), 'idle');
+  assert.equal(shortBy(lost), '₹15,000 short of the goal.');
   const again = act(lost, 'next');
   assert.deepEqual([again.chapter, again.step, again.rupees, again.tries], ['meera', 'play', 30000, { meera: 1 }]);
   assert.notDeepEqual(calendar(again).news, CHAPTERS.meera.news);
@@ -203,7 +204,7 @@ test('no line asks more than eight words of the player', () => {
     const seen = [start(id), act(start(id), 'buy')];
     for (const bot of Object.keys(BOTS)) playOut(start(id), bot, seen);
     for (const s of seen) {
-      lines.push(newsOf(s).text, whisper(s), noteOf(s, id), ...endCopy(s));
+      lines.push(newsOf(s).text ?? '', whisper(s), noteOf(s, id), shortBy(s));
       for (const order of s.orders) {
         const { short, ...copy } = orderCopy(s, order);
         lines.push(...Object.values(copy));

@@ -100,14 +100,13 @@ html[data-kbd] :focus-visible { outline: 3px solid var(--accent); outline-offset
 .stage { position: absolute; inset: 0; width: 100%; height: 100%; }
 .top, .news, .acts { position: relative; }
 
-.top { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 12px; width: 100%; max-width: 1100px; min-height: 58px; }
-.purse { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.top { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 12px; width: 100%; max-width: 560px; min-height: 58px; }
+.purse { display: flex; align-items: flex-start; gap: 6px; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .purse div { display: grid; }
 .purse b { transform-origin: 0 50%; }
-.held { margin-left: 8px; }
+.held { margin-left: 14px; }
+.held[hidden] { display: none; }
 .faint { color: var(--muted); font-size: 15px; font-weight: 400; }
-.pot { width: 34px; height: 34px; overflow: visible; }
-.pot-coin { fill: var(--ochre); stroke: var(--fg); stroke-width: 1.2; }
 .path { width: 100%; max-width: 260px; height: 36px; margin-inline: auto; overflow: visible; }
 .path .ink { stroke-width: 1.2; }
 .sun-today { fill: var(--ochre); stroke: var(--fg); stroke-width: 1.2; }
@@ -135,14 +134,15 @@ html[data-kbd] :focus-visible { outline: 3px solid var(--accent); outline-offset
 .slip svg { flex: none; width: 58px; height: 58px; }
 .slip p { line-height: 1.2; text-wrap: balance; }
 .slip .whisper { color: var(--muted); font-size: 16px; }
-.whisper:empty { display: none; }
 @media (max-width: 520px) { .slip p { font-size: 18px; } }
 
 /* ---------- Buttons and what happened ---------- */
 
 .acts { height: 222px; width: 100%; max-width: 560px; margin-top: auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
 .choice { display: grid; place-content: center; justify-items: center; min-width: 170px; min-height: 60px; padding: 8px 14px; font-weight: 700; line-height: 1.2; }
-.said { display: grid; text-align: center; }
+/* The one button that moves the game on. */
+.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.said { text-align: center; }
 
 /* The shop: up to three customers, and under them the counter's two trades and the end of the day. */
 .shop { display: grid; gap: 10px; width: 100%; }
@@ -164,7 +164,6 @@ html[data-kbd] :focus-visible { outline: 3px solid var(--accent); outline-offset
 .bye { align-self: center; text-align: center; color: var(--muted); line-height: 1.2; }
 .trades .choice { min-width: 0; min-height: 62px; padding: 4px; font-variant-numeric: tabular-nums; }
 .trades .choice:disabled { opacity: 0.5; cursor: default; }
-.trades .sleep { background: var(--mist); }
 
 /* ---------- Home ---------- */
 
@@ -172,11 +171,8 @@ html[data-kbd] :focus-visible { outline: 3px solid var(--accent); outline-offset
 #app[data-view='home'] :is(.top, .news, .acts) { display: none; }
 #app[data-view='home'] .home { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding-top: 6vh; text-align: center; }
 .name { font-size: clamp(38px, 9vw, 64px); font-weight: 700; line-height: 1.05; }
-.tagline { margin-top: 6px; color: var(--muted); }
 .chapters { margin-top: auto; display: grid; gap: 10px; width: 100%; max-width: 380px; }
-.chapter { grid-template-columns: auto 1fr; place-content: center stretch; justify-items: start; column-gap: 14px; min-height: 64px; padding: 8px 18px; text-align: left; }
-.chapter-number { grid-row: 1 / span 2; align-self: center; font-size: 26px; color: var(--muted); }
-.chapter-title, .chapter-note { grid-column: 2; }
+.chapter { place-content: center stretch; justify-items: start; min-height: 64px; padding: 8px 18px; text-align: left; }
 .chapter-note { font-size: 15px; font-weight: 400; color: var(--muted); }
 .chapter[aria-current] { border-color: var(--fg); }
 @media (hover: hover) and (pointer: fine) { .choice:hover { border-color: var(--fg); } }
@@ -202,7 +198,7 @@ html[data-ink='1'] .ink-0, html:not([data-ink='1']) .ink-1 { visibility: hidden;
 /* On its side, the scene takes the left half, and the words and buttons the right. */
 @media (max-height: 480px) and (orientation: landscape) {
   #app { align-items: flex-end; padding-bottom: 8px; }
-  .top { min-height: 48px; }
+  .top { min-height: 48px; max-width: none; }
   .news { height: 76px; }
   .news, .acts { width: 50%; max-width: 440px; }
 }

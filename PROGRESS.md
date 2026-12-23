@@ -27,6 +27,7 @@ None.
 - At most eight words are asked of the player at a time. The tests check every line.
 - A goal can be missed, but the words stay kind: “Diwali came too soon”, how much more was needed, and “Try again”. Never “wrong”.
 - The player never waits for the drawing. Every tap changes the page at once and the animation catches up.
+- Leave out any text or picture the player can act without, and show each fact once. One filled button per screen: the one that moves the game on.
 - Before a release, play it and count: moves should far outnumber taps that only advance, and careless play should end worse than careful play. `tests/bots.mjs` has players for this.
 - Each release changes one thing, and gets a version and a changelog entry here.
 
@@ -46,6 +47,10 @@ None.
 ## Changelog
 
 Newest first.
+
+### 3.0.1
+
+23 December 2026. Less on screen: no pot, tagline, chapter numbers or filler lines, a quiet day has no news slip, each fact is shown once, and one filled button moves the game on.
 
 ### 3.0.0
 
