@@ -1,74 +1,57 @@
-// Offline play and updates. scripts/build.mjs stamps the build, and scripts/check.mjs
-// fails if a file the game needs is missing from SHELL.
+// Offline reading and fresh updates for A Day in Wenbury.
+// Online, every file comes from the network, so a new version shows on the next open.
+// Offline, the last copy seen is used. scripts/build.mjs stamps BUILD.
+//
+// This repo used to hold The Dollar Counter, whose service worker kept its own caches.
+// This worker replaces it at the same address, deletes those caches, and reloads any page
+// the old worker was still serving, once.
 
 const BUILD = '__BUILD__';
-const CACHE = `dollar-counter-${BUILD}`;
-const RUNTIME = 'dollar-counter-runtime';
-
-const SHELL = [
-  './',
-  'index.html',
-  'styles.css',
-  'manifest.webmanifest',
-  'fonts/kalam-latin-400.woff2',
-  'fonts/kalam-latin-700.woff2',
-  'fonts/kalam-rupee-400.woff2',
-  'fonts/kalam-rupee-700.woff2',
-  'icons/icon.svg',
-  'icons/icon-180.png',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/paper.png',
-  'src/app.js',
-  'src/debug.js',
-  'src/dev-mode.js',
-  'src/dom.js',
-  'src/format.js',
-  'src/game.js',
-  'src/pictures.js',
-  'src/press.js',
-  'src/sketch.js',
-  'src/stage.js',
-  'src/storage.js',
-  'src/town.js',
-  'src/updates.js',
-  'src/version.js',
-];
+const CACHE = 'wenbury-1811';
+const OLD_PREFIX = 'dollar-counter';
+const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'content/regency-1811.json',
+  'src/app.js', 'src/engine.js', 'src/map.js', 'src/version.js', 'icons/icon.svg', 'icons/icon-180.png'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) =>
-    cache.addAll(SHELL.map((path) => new Request(path, { cache: 'reload' })))));
+  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL.map((path) => new Request(path, { cache: 'reload' })))).catch(() => {}));
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
+    let replacedOld = false;
     for (const name of await caches.keys()) {
-      if (name.startsWith('dollar-counter-') && name !== CACHE && name !== RUNTIME) await caches.delete(name);
+      if (name.startsWith(OLD_PREFIX)) {
+        await caches.delete(name);
+        replacedOld = true;
+      }
     }
     await self.clients.claim();
+    if (replacedOld) {
+      for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url).catch(() => {});
+    }
   })());
 });
 
-self.addEventListener('message', (event) => {
-  if (event.data === 'skip-waiting') self.skipWaiting();
-});
-
-// Shell files come only from this build's own cache, so two builds never mix on one page.
-// Anything else on this site is served from cache and refreshed behind the scenes.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   event.respondWith((async () => {
-    const shell = await (await caches.open(CACHE)).match(request, { ignoreSearch: true });
-    if (shell) return shell;
-    const runtime = await caches.open(RUNTIME);
-    const saved = await runtime.match(request);
-    const fresh = fetch(request).then((response) => {
-      if (response.ok) event.waitUntil(runtime.put(request, response.clone()));
-      return response;
-    });
-    if (!saved) return fresh;
-    event.waitUntil(fresh.catch(() => {})); // Offline. The saved copy is already on its way.
-    return saved;
+    const cache = await caches.open(CACHE);
+    try {
+      const fresh = await fetch(request, { cache: 'no-cache' });
+      if (fresh.ok) event.waitUntil(cache.put(request, fresh.clone()));
+      return fresh;
+    } catch (error) {
+      const saved = await cache.match(request, { ignoreSearch: true });
+      if (saved) return saved;
+      if (request.mode === 'navigate') {
+        const shell = await cache.match('index.html');
+        if (shell) return shell;
+      }
+      throw error;
+    }
   })());
 });
+
+void BUILD;

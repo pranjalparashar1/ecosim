@@ -1,0 +1,537 @@
+{
+  "meta": {
+    "id": "regency-1811",
+    "title": "A Day in Wenbury, 1811",
+    "subtitle": "One Hertfordshire parish, from dawn to night, through the people who lived on its land.",
+    "date": "Thursday 3 October 1811",
+    "dateNote": "The week after Michaelmas, when rents fall due. The King has been declared unfit, so his son rules as Prince Regent, and Britain is at war with Napoleon's France.",
+    "place": "Wenbury, an invented village a mile from the invented market town of Hensford, in Hertfordshire. Longbourn in Pride and Prejudice is said to be twenty-four miles from London, and this parish is at about that distance.",
+    "dayStart": "04:30",
+    "dayEnd": "23:30",
+    "compareHours": ["05:00", "07:00", "09:30", "12:00", "15:00", "17:30", "20:00", "22:30"],
+    "styleSentence": "Soft watercolour and ink on warm, slightly textured paper, seen from a little above in natural light, in muted earth greens, wheat gold, brick and grey stone, with the red of militia coats as the only strong colour; people are small, plain and unglamorous, dressed accurately for rural England in 1811 (high-waisted gowns, tailcoats and breeches, labourers' smocks), and no likeness to any film or television adaptation."
+  },
+
+  "places": [
+    { "id": "park", "name": "Wenbury Park", "kind": "hall", "x": 92, "y": 118, "note": "The great house and its park. Mr Ashby owns this, most of the farms in the parish, and the right to choose its rector." },
+    { "id": "servants-hall", "name": "Servants' hall", "kind": "servants", "x": 44, "y": 168, "note": "Below stairs at the Park, where the household staff eat and work out of sight of the family." },
+    { "id": "manor", "name": "Coldharbour House", "kind": "manor", "x": 282, "y": 176, "note": "A modest manor house. Mr Hale owns it and two farms, and lives on their rents." },
+    { "id": "church", "name": "St Mary's church", "kind": "church", "x": 186, "y": 268, "note": "The parish church. Its vestry, the parish meeting, also sets the poor rate." },
+    { "id": "parsonage", "name": "The rectory", "kind": "parsonage", "x": 232, "y": 300, "note": "The parson's house, which comes with the living together with the glebe land and the tithes." },
+    { "id": "cottages", "name": "Back Lane cottages", "kind": "cottages", "x": 112, "y": 262, "note": "A row of labourers' cottages, two rooms each, rented from the farmers or the Park." },
+    { "id": "hill-farm", "name": "Hill Farm", "kind": "farm", "x": 96, "y": 372, "note": "John Pollard's farm, about 150 acres, rented from Mr Ashby on a lease." },
+    { "id": "lane-farm", "name": "Lane Farm", "kind": "farm", "x": 296, "y": 352, "note": "One of Mr Hale's two farms, let to a tenant." },
+    { "id": "brook-farm", "name": "Brook Farm", "kind": "farm", "x": 196, "y": 438, "note": "Another of Mr Ashby's farms, beside the brook." },
+    { "id": "inn", "name": "The George, Hensford", "kind": "inn", "x": 238, "y": 540, "note": "The coaching inn at the edge of the market town. Corn is sold here on market day, and assemblies are held in its long room." },
+    { "id": "shops", "name": "Hensford market", "kind": "shops", "x": 300, "y": 512, "note": "A few shops around the market place: draper, grocer, saddler and bank." },
+    { "id": "camp", "name": "Militia quarters", "kind": "camp", "x": 306, "y": 574, "note": "A county militia regiment is quartered in the town for the winter, as one is at Meryton in Pride and Prejudice." },
+    { "id": "london", "name": "To London", "kind": "milestone", "x": 336, "y": 620, "label": "left", "note": "The turnpike road south to London, about twenty-four miles. Taxes travel this way to the Exchequer." }
+  ],
+
+  "roads": [
+    { "kind": "turnpike", "points": [[8, 470], [90, 478], [170, 500], [238, 528], [300, 560], [336, 640]] },
+    { "kind": "lane", "points": [[92, 150], [130, 205], [186, 250], [232, 290], [282, 200]] },
+    { "kind": "lane", "points": [[186, 268], [150, 320], [96, 360]] },
+    { "kind": "lane", "points": [[232, 300], [296, 340]] },
+    { "kind": "lane", "points": [[186, 268], [196, 420], [238, 528]] },
+    { "kind": "lane", "points": [[112, 262], [150, 258], [186, 268]] }
+  ],
+
+  "fields": [
+    { "x": 30, "y": 330, "w": 60, "h": 46, "crop": "stubble" },
+    { "x": 120, "y": 340, "w": 54, "h": 60, "crop": "plough" },
+    { "x": 40, "y": 394, "w": 92, "h": 44, "crop": "pasture" },
+    { "x": 250, "y": 380, "w": 80, "h": 52, "crop": "stubble" },
+    { "x": 316, "y": 300, "w": 40, "h": 40, "crop": "pasture" },
+    { "x": 214, "y": 450, "w": 70, "h": 40, "crop": "plough" },
+    { "x": 132, "y": 448, "w": 52, "h": 40, "crop": "pasture" },
+    { "x": 262, "y": 228, "w": 74, "h": 40, "crop": "pasture" },
+    { "x": 150, "y": 172, "w": 70, "h": 44, "crop": "stubble" }
+  ],
+
+  "brook": [[0, 420], [60, 430], [130, 462], [196, 470], [260, 492], [360, 486]],
+
+  "tags": {
+    "fact": { "label": "From a source", "mark": "✓" },
+    "austen": { "label": "From Pride and Prejudice", "mark": "PP" },
+    "approx": { "label": "Approximate, from a sourced range", "mark": "≈" },
+    "recon": { "label": "Reconstruction: plausible, but invented for this parish", "mark": "◇" }
+  },
+
+  "lives": [
+    {
+      "id": "farmer",
+      "name": "John Pollard",
+      "role": "Tenant farmer",
+      "home": "hill-farm",
+      "color": "#7a8f3c",
+      "initial": "P",
+      "income": "Keeps what is left of his sales after rent, tithe, rates, wages and seed",
+      "summary": "Rents about 150 acres from Mr Ashby on a lease. He can leave when it ends, which is why this is not feudalism, though it grew out of it.",
+      "portraitPrompt": "A weathered tenant farmer in his forties, in a brown coat, waistcoat, breeches and gaiters, holding a stout stick in a farmyard at first light.",
+      "timeline": [
+        { "t": "04:30", "place": "hill-farm", "doing": "Asleep" },
+        { "t": "05:15", "place": "hill-farm", "doing": "Up before light, seeing the horses fed", "scene": {
+          "title": "The yard before light",
+          "text": "Pollard is up an hour before dawn. By lantern he checks that the carter has fed and harnessed the plough horses.",
+          "tag": "recon",
+          "prompt": "A farmyard before dawn, a man with a horn lantern beside two heavy horses being harnessed outside a timber barn, mist, faint blue light.",
+          "objects": [
+            { "name": "Tallow candle", "note": "Candles carried a tax, collected from the makers and passed on in the price, so light cost even a farmer something.", "tag": "fact", "src": ["parl-18c-taxes"] },
+            { "name": "Plough horses", "note": "Horses, not oxen, pulled most ploughs in this part of England by now. A horse kept for farm work was taxed more lightly than a riding horse.", "tag": "recon" },
+            { "name": "The lease", "note": "His lease runs for a set number of years. When it ends, rent can be raised, and it has been: rents roughly doubled across much of Britain between 1790 and 1813.", "tag": "fact", "src": ["ernle"] }
+          ]
+        } },
+        { "t": "07:00", "place": "hill-farm", "doing": "Watching the ploughing on the stubble", "scene": {
+          "title": "Ploughing the stubble",
+          "text": "The harvest is in, so the stubble is ploughed for next year's wheat. Pollard walks the headland while his hired men do the work.",
+          "tag": "recon",
+          "prompt": "An autumn field of pale stubble half turned to brown furrows, a ploughman in a smock behind a wooden plough and two horses, a farmer in a coat watching from the edge, rooks following.",
+          "objects": [
+            { "name": "The men he hires", "note": "A farm this size needs five or six men all year, and more at harvest. One man to every 25 or 30 acres of arable was a common rule.", "tag": "approx", "src": ["historic-england"], "life": "labourer" },
+            { "name": "Wooden plough", "note": "An iron-shod wooden plough, pulled by two or three horses, turns about an acre in a long day.", "tag": "recon" },
+            { "name": "Wheat price", "note": "The war has kept corn prices high for years. That is why farmers can pay high rents, and why bread is dear for labourers.", "tag": "fact", "src": ["ernle"] }
+          ]
+        } },
+        { "t": "09:00", "place": "hill-farm", "doing": "Breakfast in the farmhouse kitchen" },
+        { "t": "10:30", "place": "hill-farm", "doing": "In the barn, watching the threshing", "scene": {
+          "title": "Threshing in the barn",
+          "text": "Two men beat last month's wheat with flails on the barn floor. The grain will be threshed a little at a time all winter.",
+          "tag": "fact",
+          "src": ["historic-england", "tna-swing"],
+          "prompt": "Inside a tall timber barn with doors open on both sides, two labourers swinging flails over sheaves on a wooden floor, chaff in a shaft of light, sacks of grain by the wall.",
+          "objects": [
+            { "name": "Flail", "note": "Two sticks joined by a leather hinge. Threshing by flail was one of the main winter jobs for farm workers, and could be up to half of a labourer's winter earnings.", "tag": "fact", "src": ["tna-swing", "caprettini-voth"] },
+            { "name": "Sample bag", "note": "Pollard fills a small bag of the best grain to show buyers at market this afternoon.", "tag": "recon" },
+            { "name": "Threshing machines", "note": "Horse-powered machines existed and were spreading after 1810. Twenty years later, labourers smashed them in the Swing Riots.", "tag": "fact", "src": ["caprettini-voth", "tna-swing"] }
+          ]
+        } },
+        { "t": "12:00", "place": "hill-farm", "doing": "Dinner at home" },
+        { "t": "13:00", "place": "inn", "doing": "Selling wheat at Hensford market", "scene": {
+          "title": "Market day at the George",
+          "text": "Pollard rides into Hensford and shows his sample to the corn dealers in the George. Officers in red coats stroll past the windows.",
+          "tag": "recon",
+          "prompt": "A busy coaching-inn yard in a small market town, farmers in coats and hats handing grain samples to dealers at a table, two militia officers in red coats walking past, a stagecoach being loaded.",
+          "objects": [
+            { "name": "Corn dealer", "note": "Grain was usually sold by sample to dealers and millers, who collected it later.", "tag": "recon" },
+            { "name": "Red coats", "note": "A militia regiment is quartered in the town for the winter. In Pride and Prejudice the regiment 'was to remain the whole winter, and Meryton was the head-quarters.'", "tag": "austen", "src": ["austen-pp"] },
+            { "name": "The coach to London", "note": "The turnpike runs to London, about twenty-four miles. In the novel, Jane and Elizabeth's journey of 'only twenty-four miles' reaches Gracechurch Street by noon.", "tag": "austen", "src": ["austen-pp"] }
+          ]
+        } },
+        { "t": "15:30", "place": "park", "doing": "Paying his half-year's rent at the Park", "scene": {
+          "title": "Rent day at the Park",
+          "text": "It is the rent audit after Michaelmas. Pollard waits his turn in the steward's room to pay half a year's rent, then stays for the tenants' dinner.",
+          "tag": "recon",
+          "src": ["nottingham-quarter-days"],
+          "prompt": "A plain panelled steward's room in a country house, a steward at a desk with a ledger and coins, a farmer in his best coat counting out banknotes, other tenants waiting on a bench.",
+          "objects": [
+            { "name": "Rent", "note": "About £180 a year for 150 acres, paid in two halves. Michaelmas, 29 September, was one of the four quarter days when rents were traditionally due.", "tag": "approx", "src": ["clark-rent", "nottingham-quarter-days"], "flow": "rent-pollard" },
+            { "name": "Repairs", "note": "He asks the steward for new gates. Landlords usually paid for buildings and big repairs, and tenants for day-to-day upkeep.", "tag": "recon" },
+            { "name": "Tithe", "note": "He pays the rector separately, about £30 a year, settled in cash rather than every tenth sheaf.", "tag": "approx", "src": ["ernle", "hansard-1836"], "flow": "tithe-pollard" }
+          ]
+        } },
+        { "t": "19:00", "place": "hill-farm", "doing": "Home, checking the farm accounts by candle" },
+        { "t": "21:00", "place": "hill-farm", "doing": "Asleep" }
+      ]
+    },
+
+    {
+      "id": "labourer",
+      "name": "Thomas Wren",
+      "role": "Farm labourer",
+      "parent": "farmer",
+      "home": "cottages",
+      "color": "#9a7b4f",
+      "initial": "W",
+      "income": "About 12 shillings a week when there is work, roughly £30 a year",
+      "summary": "One of the men Pollard hires by the week. He rents a two-room cottage and has no land of his own.",
+      "portraitPrompt": "A lean farm labourer in his thirties in a smock frock, battered hat and heavy boots, carrying a bundle wrapped in cloth.",
+      "timeline": [
+        { "t": "04:30", "place": "cottages", "doing": "Asleep" },
+        { "t": "05:00", "place": "cottages", "doing": "Up in the dark, bread for breakfast", "scene": {
+          "title": "The cottage before dawn",
+          "text": "Wren eats bread in a two-room cottage, wraps more for later, and walks a mile to Hill Farm in the dark.",
+          "tag": "recon",
+          "prompt": "A small low cottage room lit by one rushlight, a man in a smock pulling on boots, a woman cutting a loaf at a plain table, children asleep on a bed in the corner.",
+          "objects": [
+            { "name": "The loaf", "note": "Bread is most of the family's food, and its price has risen far faster than wages: provisions roughly trebled while wages at most doubled.", "tag": "fact", "src": ["ernle"] },
+            { "name": "Rushlight", "note": "A rush dipped in fat gave a weak light more cheaply than a candle.", "tag": "recon" }
+          ]
+        } },
+        { "t": "06:30", "place": "hill-farm", "doing": "Driving the plough team", "scene": {
+          "title": "Behind the plough",
+          "text": "Wren guides the plough up and down the field all morning. A working day ran from about six in the morning to past six at night.",
+          "tag": "approx",
+          "src": ["voth"],
+          "prompt": "Close view of a ploughman in a smock gripping wooden plough handles, a boy leading two horses ahead, a damp autumn sky, a farmhouse small in the distance.",
+          "objects": [
+            { "name": "Wages", "note": "About 12 shillings a week, within a range of roughly 10 to 14 shillings. That is about £30 a year, against Mr Ashby's £10,000.", "tag": "approx", "src": ["clark-wages", "ernle"], "flow": "wages-farm" },
+            { "name": "Smock frock", "note": "A loose linen overgarment worn over his clothes for field work.", "tag": "recon" }
+          ]
+        } },
+        { "t": "12:00", "place": "hill-farm", "doing": "Dinner under the hedge", "scene": {
+          "title": "Dinner in the field",
+          "text": "At midday the men sit under the hedge with bread, a little cheese and small beer. Working people dined at about one, the gentry hours later.",
+          "tag": "approx",
+          "src": ["regency-dining"],
+          "prompt": "Three farm labourers in smocks sitting against a hawthorn hedge at midday, eating bread and cheese from cloth bundles, a stone jar of beer, plough horses resting nearby.",
+          "objects": [
+            { "name": "Small beer", "note": "Weak beer was the everyday drink. Beer and malt carried excise duty, so even this was taxed.", "tag": "fact", "src": ["parl-18c-taxes"] },
+            { "name": "The gap", "note": "Pollard pays about £180 a year in rent alone, six times what Wren earns in a good year.", "tag": "approx", "src": ["clark-rent", "clark-wages"] }
+          ]
+        } },
+        { "t": "17:30", "place": "cottages", "doing": "Walking home at dusk", "scene": {
+          "title": "Home at dusk",
+          "text": "Work stops when the light goes. If bread is dear and the family is large, the parish may top up his wages from the poor rate.",
+          "tag": "recon",
+          "src": ["boyer-poor"],
+          "prompt": "A muddy lane at dusk, a labourer in a smock walking towards a row of thatched cottages with a little smoke from the chimneys, a church tower beyond.",
+          "objects": [
+            { "name": "Parish allowance", "note": "Many southern parishes paid labourers an allowance tied to the price of bread and the size of the family, a scale first adopted in Berkshire in 1795.", "tag": "fact", "src": ["boyer-poor"], "flow": "relief" },
+            { "name": "Gleaning", "note": "After harvest, women and children gathered fallen grain from the fields, which could add weeks of bread.", "tag": "recon" }
+          ]
+        } },
+        { "t": "20:00", "place": "cottages", "doing": "Asleep" }
+      ]
+    },
+
+    {
+      "id": "gentleman",
+      "name": "Mr Hale",
+      "role": "Small gentleman",
+      "home": "manor",
+      "color": "#5d6f8c",
+      "initial": "H",
+      "income": "About £2,000 a year in rents, the same as Mr Bennet",
+      "summary": "Owns Coldharbour House and two farms, and lives on the rents. He does no paid work, which is what makes him a gentleman. The estate is entailed on a male cousin.",
+      "portraitPrompt": "A thin, ironic-looking gentleman in his fifties in a dark tailcoat and pale breeches, reading in a book-lined room by a window.",
+      "timeline": [
+        { "t": "04:30", "place": "manor", "doing": "Asleep" },
+        { "t": "08:30", "place": "manor", "doing": "Dressing" },
+        { "t": "09:30", "place": "manor", "doing": "Late breakfast with the family", "scene": {
+          "title": "Breakfast and the post",
+          "text": "The family breakfasts at half past nine. Hale reads a letter from his attorney while his daughters plan the day.",
+          "tag": "approx",
+          "src": ["umich-breakfast"],
+          "prompt": "A modest gentry breakfast parlour with a round table, tea things, toast and a letter being read by a gentleman, three young women in high-waisted morning dresses, autumn light through a sash window.",
+          "objects": [
+            { "name": "Tea", "note": "Tea was the gentry's breakfast drink and was heavily taxed, as most imported goods were.", "tag": "recon" },
+            { "name": "Breakfast hour", "note": "Genteel families breakfasted at about nine or ten, after a walk or letters.", "tag": "approx", "src": ["umich-breakfast"] },
+            { "name": "Sash windows", "note": "Each window counts toward the window tax: a house with 30 windows paid nearly £20 a year by the rates of 1808.", "tag": "approx", "src": ["baines-1823"], "flow": "tax-manor" }
+          ]
+        } },
+        { "t": "11:00", "place": "manor", "doing": "In the library with the rent roll", "scene": {
+          "title": "The library",
+          "text": "Hale reads, and glances at the rent roll from his two farms. Everything he has comes from it, and none of it will pass to his daughters.",
+          "tag": "recon",
+          "prompt": "A small country-house library with shelves to the ceiling, a gentleman in an armchair with a book, a leather-bound ledger open on a side table, a fire burning.",
+          "objects": [
+            { "name": "Rent roll", "note": "His tenants pay him rent just as Pollard pays Mr Ashby. That rent is his whole income.", "tag": "recon", "flow": "rent-hale" },
+            { "name": "The entail", "note": "Like Mr Bennet's: 'an estate of two thousand a year, which, unfortunately for his daughters, was entailed, in default of heirs male, on a distant relation.'", "tag": "austen", "src": ["austen-pp"] },
+            { "name": "Income tax", "note": "Income tax was 2 shillings in the pound (10 per cent) from 1806, to pay for the war, so about £200 a year on £2,000.", "tag": "approx", "src": ["parl-income-tax", "cousins"], "flow": "tax-manor" }
+          ]
+        } },
+        { "t": "12:30", "place": "shops", "doing": "His wife and daughters pay calls and walk into Hensford", "scene": {
+          "title": "Morning calls",
+          "text": "The women walk the mile into Hensford to shop for ribbon and call on neighbours. 'Morning' means any time before dinner.",
+          "tag": "recon",
+          "prompt": "A small market-town street with a draper's bow window, young women in pelisses and bonnets looking at ribbons, a red-coated officer raising his hat, mud on the road.",
+          "objects": [
+            { "name": "Daughters' portions", "note": "Each daughter will have little money of her own. Mr Collins tells Elizabeth: 'one thousand pounds in the 4 per cents ... is all that you may ever be entitled to.'", "tag": "austen", "src": ["austen-pp"] },
+            { "name": "Calling card", "note": "Visits followed rules: a short call, returned within days, kept the family in local society.", "tag": "recon" },
+            { "name": "Marriage", "note": "With the estate going to a cousin, a good marriage is the family's main financial plan.", "tag": "recon" }
+          ]
+        } },
+        { "t": "14:30", "place": "manor", "doing": "A walk over his land" },
+        { "t": "16:30", "place": "manor", "doing": "Dinner at half past four", "scene": {
+          "title": "Dinner",
+          "text": "The family dines at about half past four, served by a manservant and a maid. A country family at this level kept around eight to eleven servants.",
+          "tag": "approx",
+          "src": ["regency-dining", "adams-1825"],
+          "prompt": "A modest dining room in late afternoon, a family of six at a mahogany table with two candlesticks, a manservant carrying a dish, a maid at the sideboard.",
+          "objects": [
+            { "name": "Servants", "note": "A guide of 1825 suggests 11 servants on £1,500 to £2,000 a year, including a cook, housekeeper, housemaids, coachman and gardener. Real households were often smaller.", "tag": "approx", "src": ["adams-1825"], "flow": "wages-manor" },
+            { "name": "Dinner hour", "note": "Austen wrote in 1808 that her family 'never dine now till five'. Fashionable houses dined later.", "tag": "approx", "src": ["regency-dining"] },
+            { "name": "Male servant tax", "note": "Keeping a manservant was taxed, at £2 8s a year for one by the rates of 1823.", "tag": "approx", "src": ["baines-1823"], "flow": "tax-manor" }
+          ]
+        } },
+        { "t": "20:30", "place": "inn", "doing": "Taking his daughters to the assembly", "scene": {
+          "title": "The assembly at the George",
+          "text": "Tonight there is a public ball in the George's long room. Hale brings his daughters, and the officers come in force.",
+          "tag": "recon",
+          "prompt": "A long candlelit assembly room in a country inn, couples in two lines for a country dance, young women in white muslin, militia officers in red coats, older people watching from benches.",
+          "objects": [
+            { "name": "Officers", "note": "Militia officers made a winter in a quiet market town lively, and a worry for parents.", "tag": "recon" },
+            { "name": "A rich newcomer", "note": "In the novel, a new tenant of 'four or five thousand a year' is news for every family with daughters.", "tag": "austen", "src": ["austen-pp"] }
+          ]
+        } },
+        { "t": "23:30", "place": "manor", "doing": "Home by carriage" }
+      ]
+    },
+
+    {
+      "id": "landowner",
+      "name": "Mr Ashby",
+      "role": "Great landowner",
+      "home": "park",
+      "color": "#8c3b3b",
+      "initial": "A",
+      "income": "About £10,000 a year, Mr Darcy's figure, which was enormous",
+      "summary": "Owns Wenbury Park, most of the parish's farms and the right to choose its rector. Near the top of the untitled gentry, and a justice of the peace.",
+      "portraitPrompt": "A tall, reserved man in his late twenties in a dark blue tailcoat, buff breeches and riding boots, standing on the steps of a large stone house.",
+      "timeline": [
+        { "t": "04:30", "place": "park", "doing": "Asleep" },
+        { "t": "08:00", "place": "park", "doing": "Dressing, with his valet" },
+        { "t": "09:30", "place": "park", "doing": "Going through the accounts with his steward", "scene": {
+          "title": "With the steward",
+          "text": "Before the rent audit, the steward goes through arrears, repairs and a tenant who wants a longer lease.",
+          "tag": "recon",
+          "prompt": "A grand but practical estate office with a large map of farms on the wall, a young gentleman standing at a table while an older steward points at a ledger.",
+          "objects": [
+            { "name": "Estate map", "note": "Most farmland in England was farmed by tenants, and great estates were made of many such farms.", "tag": "fact", "src": ["historic-england"] },
+            { "name": "Rental", "note": "Rents across the south-east were roughly 25 to 30 shillings an acre, tithe included, in 1810 to 1814, about twice the level of 1790.", "tag": "approx", "src": ["clark-rent"], "flow": "rent-pollard" }
+          ]
+        } },
+        { "t": "11:00", "place": "park", "doing": "Hearing a case as magistrate", "scene": {
+          "title": "The justice room",
+          "text": "As a justice of the peace, Ashby hears small cases at home. Today the overseer brings a dispute about which parish must support a poor family.",
+          "tag": "recon",
+          "src": ["boyer-poor"],
+          "prompt": "A small panelled room in a great house used as a justice room, a gentleman seated behind a table, a parish officer with papers, a worried labouring couple standing with their hats in hand.",
+          "objects": [
+            { "name": "Overseer of the poor", "note": "Each parish chose overseers to collect the poor rate and pay relief. Disputes over who must pay went before magistrates.", "tag": "fact", "src": ["boyer-poor"] },
+            { "name": "Game laws", "note": "Poaching cases were common business for country magistrates, who were usually landowners themselves.", "tag": "recon" }
+          ]
+        } },
+        { "t": "13:00", "place": "brook-farm", "doing": "Riding round his farms", "scene": {
+          "title": "Riding the estate",
+          "text": "Ashby rides to Brook Farm to see new drains, then through young plantations. He will own trees that take sixty years to grow.",
+          "tag": "recon",
+          "prompt": "A gentleman on a chestnut horse at a field gate talking with a farmer, newly dug drainage trenches in a wet meadow, a young plantation of oaks behind.",
+          "objects": [
+            { "name": "Horse tax", "note": "Riding horses and carriages were taxed: about £2 17s for one horse and £12 for a four-wheeled carriage by 1823 rates.", "tag": "approx", "src": ["baines-1823"], "flow": "tax-park" },
+            { "name": "Land tax", "note": "An old tax on land, usually 2 to 4 shillings in the pound on values fixed in 1692. Leases decided whether owner or tenant paid it.", "tag": "fact", "src": ["parl-18c-taxes"] }
+          ]
+        } },
+        { "t": "14:30", "place": "park", "doing": "Answering a letter about the living", "scene": {
+          "title": "A letter about the living",
+          "text": "A friend writes asking Ashby to promise the next vacancy of the parish living to his younger son. The right to choose the rector is Ashby's to give.",
+          "tag": "recon",
+          "src": ["gedmartin"],
+          "prompt": "A gentleman writing at a desk by a tall window in a fine library, a letter open beside him, the church tower visible across the park outside.",
+          "objects": [
+            { "name": "The advowson", "note": "The right to present a clergyman to a parish. Private patrons held it in more than half of English parishes.", "tag": "approx", "src": ["gedmartin"], "flow": "living" },
+            { "name": "What a living is worth", "note": "In the novel Wickham gives up a promised living and 'accepted in return three thousand pounds'.", "tag": "austen", "src": ["austen-pp"] },
+            { "name": "Income tax", "note": "At 10 per cent, about £1,000 a year on £10,000, more than thirty times Wren's wages.", "tag": "approx", "src": ["parl-income-tax"], "flow": "tax-park" }
+          ]
+        } },
+        { "t": "15:30", "place": "park", "doing": "Greeting the tenants at the rent dinner" },
+        { "t": "18:30", "place": "park", "doing": "Dinner with guests at half past six", "scene": {
+          "title": "Dinner at the Park",
+          "text": "Eight guests dine at half past six, served by the butler and footmen. The rector sits near the foot of the table.",
+          "tag": "approx",
+          "src": ["austen-pp", "adams-1825"],
+          "prompt": "A grand candlelit dining room, a long table with silver and wax candles, ladies in evening dress and gentlemen in dark coats, a butler and two footmen in livery, a clergyman in black near the end.",
+          "objects": [
+            { "name": "Half past six", "note": "At Netherfield, 'At five o'clock the two ladies retired to dress, and at half past six Elizabeth was summoned to dinner.'", "tag": "austen", "src": ["austen-pp"] },
+            { "name": "The household", "note": "An 1825 guide lists 24 servants for £4,000 to £5,000 a year. A £10,000 house kept more, from butler and housekeeper to grooms and gardeners.", "tag": "approx", "src": ["adams-1825"], "flow": "wages-park", "life": "housemaid" },
+            { "name": "Wax candles", "note": "Beeswax candles gave a clean, bright light and cost several times as much as tallow.", "tag": "recon" }
+          ]
+        } },
+        { "t": "23:00", "place": "park", "doing": "Asleep" }
+      ]
+    },
+
+    {
+      "id": "housemaid",
+      "name": "Sarah Cole",
+      "role": "Housemaid at the Park",
+      "parent": "landowner",
+      "home": "servants-hall",
+      "color": "#7b6a8f",
+      "initial": "C",
+      "income": "About 14 guineas a year, with board and lodging",
+      "summary": "One of the housemaids at Wenbury Park. First up and last to bed, so that the family never sees a cold grate.",
+      "portraitPrompt": "A young housemaid in a plain print gown, apron and cap, carrying a wooden housemaid's box of brushes up a narrow back stair.",
+      "timeline": [
+        { "t": "04:30", "place": "servants-hall", "doing": "Asleep in the attic" },
+        { "t": "05:30", "place": "park", "doing": "Clearing grates and lighting fires", "scene": {
+          "title": "Fires before the family wakes",
+          "text": "Sarah is up before six. She clears yesterday's ashes, blackleads the grates and lights the fires in the rooms the family will use.",
+          "tag": "recon",
+          "prompt": "A dim grand drawing room before dawn, dust sheets on some chairs, a young housemaid on her knees at a marble fireplace with a box of brushes and a candle beside her.",
+          "objects": [
+            { "name": "Housemaid's box", "note": "Brushes, blacklead and cloths, carried from room to room. Cleaning grates was the dirtiest job in the house.", "tag": "recon" },
+            { "name": "Coal", "note": "Coal came by canal or road at a cost. Big houses burned great quantities through the winter.", "tag": "recon" }
+          ]
+        } },
+        { "t": "07:30", "place": "park", "doing": "Carrying hot water up the back stairs", "scene": {
+          "title": "The back stairs",
+          "text": "She carries cans of hot water to the bedrooms by the servants' stair, so that the family and guests never meet her on the main one.",
+          "tag": "recon",
+          "prompt": "A narrow, plain servants' staircase lit by a small window, a housemaid climbing with a copper can of steaming water in each hand.",
+          "objects": [
+            { "name": "Bell board", "note": "A row of bells in the servants' passage told them which room wanted someone.", "tag": "recon" }
+          ]
+        } },
+        { "t": "10:30", "place": "park", "doing": "Making beds and turning out rooms", "scene": {
+          "title": "Turning out the bedrooms",
+          "text": "While the family is downstairs she makes the beds and sweeps. Her wages are about 14 guineas a year, with food and a bed.",
+          "tag": "approx",
+          "src": ["adams-1825"],
+          "prompt": "A large bedroom with a canopied bed, two housemaids shaking out a feather mattress, windows open to the park, a broom against the wall.",
+          "objects": [
+            { "name": "Wages", "note": "An 1825 guide gives 14 to 15 guineas a year for housemaids in a great house. A guinea was £1 1s.", "tag": "approx", "src": ["adams-1825"], "flow": "wages-park" },
+            { "name": "Board and lodging", "note": "Living in meant food, a shared attic bed and sometimes cast-off clothes, but little time of her own.", "tag": "recon" }
+          ]
+        } },
+        { "t": "13:00", "place": "servants-hall", "doing": "Servants' dinner" },
+        { "t": "22:30", "place": "park", "doing": "Banking the fires and going up last", "scene": {
+          "title": "Last to bed",
+          "text": "After the guests leave she banks the fires and puts out the candles. She will be up again before six.",
+          "tag": "recon",
+          "prompt": "A great hall at night lit by a single candle, a tired housemaid snuffing candles in a tall candelabrum, the rest of the room in deep shadow.",
+          "objects": [
+            { "name": "Candle ends", "note": "Leftover wax candle ends were a valued perk in many houses, often claimed by senior servants to sell.", "tag": "recon" }
+          ]
+        } },
+        { "t": "23:00", "place": "servants-hall", "doing": "Asleep" }
+      ]
+    },
+
+    {
+      "id": "clergyman",
+      "name": "The Revd Mr Lister",
+      "role": "Rector of Wenbury",
+      "home": "parsonage",
+      "color": "#3f4a4a",
+      "initial": "L",
+      "income": "About £300 a year from tithes and glebe (invented; the reported average living in 1811 was about £185)",
+      "summary": "Holds the parish living: the rectory, its glebe land and the tithes, for life. Mr Ashby's family gave it to him.",
+      "portraitPrompt": "A plump, earnest clergyman in his forties in black coat, breeches and white bands, holding a sermon book in a small garden beside a church.",
+      "timeline": [
+        { "t": "04:30", "place": "parsonage", "doing": "Asleep" },
+        { "t": "07:30", "place": "parsonage", "doing": "Prayers with the household, then breakfast" },
+        { "t": "09:00", "place": "parsonage", "doing": "Writing Sunday's sermon", "scene": {
+          "title": "The sermon",
+          "text": "In his study Lister writes Sunday's sermon. Mr Collins: 'The rector of a parish has much to do.'",
+          "tag": "austen",
+          "src": ["austen-pp"],
+          "prompt": "A small book-lined study in a country rectory, a clergyman writing with a quill at a desk by a window looking onto a churchyard, papers and a Bible beside him.",
+          "objects": [
+            { "name": "Tithe agreements", "note": "Collins again: 'he must make such an agreement for tithes as may be beneficial to himself and not offensive to his patron.'", "tag": "austen", "src": ["austen-pp"], "flow": "tithe-pollard" },
+            { "name": "Glebe", "note": "Land that belongs to the living. He can farm it or let it, as part of his income.", "tag": "fact", "src": ["sutherland"] }
+          ]
+        } },
+        { "t": "11:00", "place": "cottages", "doing": "Visiting the sick in Back Lane", "scene": {
+          "title": "Visiting in Back Lane",
+          "text": "He calls at the labourers' cottages with his wife, who brings broth for a sick child. The poor are his parishioners as much as the Park is.",
+          "tag": "recon",
+          "prompt": "A clergyman in black stooping into the low doorway of a thatched cottage, a woman in a bonnet behind him with a covered basket, a thin child looking out.",
+          "objects": [
+            { "name": "Parish register", "note": "He records every baptism, marriage and burial in the parish registers.", "tag": "recon" }
+          ]
+        } },
+        { "t": "14:00", "place": "church", "doing": "Chairing the vestry meeting", "scene": {
+          "title": "The vestry sets the poor rate",
+          "text": "In the vestry, the farmers and overseers agree the next poor rate. The men who pay most of it are also the men who hire labourers.",
+          "tag": "recon",
+          "src": ["boyer-poor"],
+          "prompt": "A small stone vestry room beside a church, a clergyman at the head of a table with farmers in coats around it, a rate book open, an overseer reading figures aloud.",
+          "objects": [
+            { "name": "Rate book", "note": "The poor rate was a property tax on occupiers of land and houses, assessed by the overseers. Spending in England and Wales rose from about £4.3 million in 1803 to £6.7 million in 1813.", "tag": "fact", "src": ["boyer-poor"], "flow": "poor-farm" },
+            { "name": "Who runs it", "note": "Vestries were often dominated by farmers who hired labour, so relief and wages were decided by the same men.", "tag": "fact", "src": ["boyer-poor"] }
+          ]
+        } },
+        { "t": "16:00", "place": "church", "doing": "Baptising a labourer's child", "scene": {
+          "title": "A baptism",
+          "text": "Lister baptises the Wrens' new baby at the font while Thomas is at the plough. Mrs Wren and two neighbours stand beside him.",
+          "tag": "recon",
+          "prompt": "Inside a plain whitewashed village church, a clergyman in a white surplice at a stone font holding a baby, a labourer's wife in her best clothes and two neighbours beside them, autumn light from a side window.",
+          "objects": [
+            { "name": "Surplice fees", "note": "Clergy also took small fees for baptisms, weddings and burials, which added a little to the living.", "tag": "recon" },
+            { "name": "The same church", "note": "The Wrens sit at the back on Sundays, and the Park's family in their own pew at the front.", "tag": "recon" }
+          ]
+        } },
+        { "t": "18:30", "place": "park", "doing": "Dining at the Park", "scene": {
+          "title": "Dining with his patron",
+          "text": "Invited to dinner at the Park, Lister sits near the foot of the table and takes care to agree with his host.",
+          "tag": "recon",
+          "prompt": "At the far end of a candlelit dining table, a clergyman in black leaning attentively toward a lady in a turban, silver dishes and a footman behind.",
+          "objects": [
+            { "name": "The patron", "note": "Collins owes 'the valuable rectory of this parish' to Lady Catherine's patronage, and never forgets it.", "tag": "austen", "src": ["austen-pp"], "flow": "living" },
+            { "name": "The living's value", "note": "Livings averaged about £185 a year in the returns of 1811, though many were far poorer and some much richer. Austen's Delaford living is 'about two hundred a-year'.", "tag": "approx", "src": ["hansard-1831", "austen-ss"] }
+          ]
+        } },
+        { "t": "22:30", "place": "parsonage", "doing": "Asleep" }
+      ]
+    }
+  ],
+
+  "flowTypes": {
+    "rent": { "label": "Rent", "color": "#b8862b" },
+    "tithe": { "label": "Tithe", "color": "#6b7f3a" },
+    "poor": { "label": "Poor rate and relief", "color": "#3f6f8c" },
+    "tax": { "label": "Taxes to the Crown", "color": "#a33a2e" },
+    "living": { "label": "The living (patronage)", "color": "#5a4a7a", "dashed": true },
+    "wages": { "label": "Wages", "color": "#8a6d47" }
+  },
+
+  "flows": [
+    { "id": "rent-pollard", "type": "rent", "from": "hill-farm", "to": "park", "line": "Pollard pays Mr Ashby rent for Hill Farm, half at Michaelmas and half at Lady Day.", "amount": "About £180 a year for 150 acres, roughly 24 shillings an acre", "tag": "approx", "src": ["clark-rent", "ernle", "nottingham-quarter-days"] },
+    { "id": "rent-brook", "type": "rent", "from": "brook-farm", "to": "park", "line": "Every other farm on the estate pays Mr Ashby rent too. Together they make his £10,000.", "amount": "Most of his £10,000 a year, Mr Darcy's figure", "tag": "approx", "src": ["austen-pp"] },
+    { "id": "rent-hale", "type": "rent", "from": "lane-farm", "to": "manor", "line": "Mr Hale's tenants pay him rent, and that rent is his whole income.", "amount": "About £2,000 a year from his farms", "tag": "approx", "src": ["austen-pp"] },
+    { "id": "tithe-pollard", "type": "tithe", "from": "hill-farm", "to": "parsonage", "line": "A tenth of the farm's produce is owed to the rector. By now it is usually settled as a yearly cash sum agreed with each farmer.", "amount": "About £30 a year, roughly 4 shillings an acre (2s to 7s an acre was common)", "tag": "approx", "src": ["ernle", "hansard-1836", "sutherland"] },
+    { "id": "tithe-brook", "type": "tithe", "from": "brook-farm", "to": "parsonage", "line": "Every farm in the parish pays tithe, whoever owns it. The occupier, not the landlord, owes it.", "amount": "Several shillings an acre", "tag": "approx", "src": ["hansard-1836"] },
+    { "id": "poor-farm", "type": "poor", "from": "hill-farm", "to": "church", "line": "The occupiers of land and houses pay the poor rate to the parish overseers, who meet in the vestry.", "amount": "Perhaps £20 to £40 a year from a farm this size; rates varied widely and rose fast in these years", "tag": "approx", "src": ["boyer-poor"] },
+    { "id": "poor-manor", "type": "poor", "from": "manor", "to": "church", "line": "Mr Hale pays the poor rate on his house and park as an occupier.", "amount": "Set by the vestry on the value of the property", "tag": "recon", "src": ["boyer-poor"] },
+    { "id": "poor-park", "type": "poor", "from": "park", "to": "church", "line": "The Park pays the rate on the house and the land Mr Ashby keeps in hand.", "amount": "Set by the vestry on the value of the property", "tag": "recon", "src": ["boyer-poor"] },
+    { "id": "relief", "type": "poor", "from": "church", "to": "cottages", "line": "The overseers pay relief to the parish poor: doles, rent, and allowances that top up wages when bread is dear.", "amount": "England and Wales spent about £6.7 million in 1813, roughly 13 shillings for every person", "tag": "fact", "src": ["boyer-poor"] },
+    { "id": "tax-park", "type": "tax", "from": "park", "to": "london", "line": "Income tax at 2 shillings in the pound, plus taxes on windows, male servants, horses, carriages and hair powder, all go to the Exchequer.", "amount": "About £1,000 a year in income tax alone on £10,000", "tag": "approx", "src": ["parl-income-tax", "baines-1823"] },
+    { "id": "tax-manor", "type": "tax", "from": "manor", "to": "london", "line": "Mr Hale pays income tax and assessed taxes on his windows, manservant, horses and carriage.", "amount": "About £200 a year in income tax, plus perhaps £40 to £60 in assessed taxes", "tag": "approx", "src": ["parl-income-tax", "baines-1823"] },
+    { "id": "tax-farm", "type": "tax", "from": "hill-farm", "to": "london", "line": "Farmers paid income tax on a profit assessed at about three-quarters of their rent, with relief for smaller incomes.", "amount": "A few pounds a year after allowances", "tag": "approx", "src": ["hansard-1806"] },
+    { "id": "tax-cottages", "type": "tax", "from": "cottages", "to": "london", "line": "Labourers paid no income tax, but excise on salt, candles, soap, beer and leather was in the price of what they bought.", "amount": "Hidden in prices", "tag": "fact", "src": ["parl-18c-taxes"] },
+    { "id": "living", "type": "living", "from": "park", "to": "parsonage", "line": "Mr Ashby holds the right to choose the rector. He gave the living to Mr Lister, who keeps its tithes, glebe and house for life.", "amount": "About £300 a year here (invented; the reported average in 1811 was about £185)", "tag": "approx", "src": ["hansard-1831", "gedmartin", "austen-pp"] },
+    { "id": "wages-farm", "type": "wages", "from": "hill-farm", "to": "cottages", "line": "Pollard pays his labourers by the day or the week, and only when there is work.", "amount": "About 12 shillings a week a man (10s to 14s), roughly £30 a year", "tag": "approx", "src": ["clark-wages", "ernle"] },
+    { "id": "wages-manor", "type": "wages", "from": "manor", "to": "cottages", "line": "Mr Hale's servants and gardener are paid yearly wages, mostly with board.", "amount": "A household guide of 1825 puts servants and carriages at about a quarter of income", "tag": "approx", "src": ["adams-1825"] },
+    { "id": "wages-park", "type": "wages", "from": "park", "to": "servants-hall", "line": "The Park's dozens of servants are paid yearly, from a butler's 50 guineas to a housemaid's 14.", "amount": "Housemaid about 14 guineas, footman 24, butler 50 (1825 rates)", "tag": "approx", "src": ["adams-1825"] }
+  ],
+
+  "about": {
+    "intro": "This is a reconstruction. The parish, its people and their names are invented composites who stand where Austen's characters stand. Figures are rough guides from the sources below, not records of any real household.",
+    "notes": [
+      "Hertfordshire's own figures for 1811 (wages, rents, farm sizes, poor rates) could not be checked against a source here. The wage and rent figures come from national and south-eastern series and from neighbouring Essex.",
+      "The household guide used for servants and their wages was published in 1825, fourteen years after this day, and was written for large, mostly London households.",
+      "Rates for assessed taxes other than windows come from an 1823 summary and may differ from those of 1811.",
+      "Clark's rent figures include tithe, so rent alone was somewhat lower.",
+      "Income tax: brought in by Pitt in 1799, repealed in 1802 after the Peace of Amiens, brought back in 1803, raised to 2 shillings in the pound (10 per cent) in 1806, and abolished in 1816. Sources disagree on how large the 1816 vote was.",
+      "Tithe in kind (every tenth sheaf) was still taken in some places, but most sources describe cash agreements as usual by this time."
+    ]
+  },
+
+  "sources": [
+    { "id": "austen-pp", "title": "Pride and Prejudice", "author": "Jane Austen", "year": "1813", "url": "https://www.gutenberg.org/ebooks/1342", "note": "The novel itself. Quotes are short and from the public-domain text." },
+    { "id": "austen-ss", "title": "Sense and Sensibility", "author": "Jane Austen", "year": "1811", "url": "https://www.gutenberg.org/ebooks/161", "note": "Used once, for the value of the Delaford living." },
+    { "id": "clark-wages", "title": "The Long March of History: Farm Laborers' Wages in England 1208–1850", "author": "Gregory Clark", "year": "working paper", "url": "https://faculty.econ.ucdavis.edu/faculty/gclark/papers/long_march_of_history.pdf", "note": "A standard academic wage series, built from farm accounts. National averages for winter day rates, so local and harvest pay could differ." },
+    { "id": "clark-rent", "title": "Land rental values and the agrarian economy: England and Wales, 1500–1914", "author": "Gregory Clark, European Review of Economic History 6", "year": "2002", "url": "https://scispace.com/pdf/land-rental-values-and-the-agrarian-economy-england-and-39kpne768m.pdf", "note": "Rents by region and decade. Its figures include tithe." },
+    { "id": "ernle", "title": "English Farming Past and Present", "author": "R. E. Prothero (Lord Ernle)", "year": "1912", "url": "https://soilandhealth.org/wp-content/uploads/01aglibrary/010136ernle/010136ch14.htm", "note": "A classic history drawn from the Board of Agriculture reports. Dated, and written by a landowner-politician who tends to see landlords kindly." },
+    { "id": "historic-england", "title": "Historic Farmsteads: East of England", "author": "Historic England", "year": "2006", "url": "https://historicengland.org.uk/images-books/publications/historic-farmsteads-preliminary-character-statement-east-of-england/historic-farmsteads-east-england-part2/", "note": "The heritage body's survey of farm buildings and how they were used." },
+    { "id": "tna-swing", "title": "What caused the Swing Riots in the 1830s?", "author": "The National Archives", "year": "", "url": "https://www.nationalarchives.gov.uk/education/resources/what-caused-the-swing-riots-in-the-1830s/", "note": "A teaching resource from the national archive, simplified but reliable on threshing as winter work." },
+    { "id": "caprettini-voth", "title": "Rage Against the Machines", "author": "Bruno Caprettini and Hans-Joachim Voth", "year": "2019 working paper", "url": "https://www.ced.uzh.ch/assets/pdf/rage_against_the_machines.pdf", "note": "An economics paper on threshing machines and the Swing Riots. Its argument is about the 1830s, but it gathers evidence on the earlier spread of machines." },
+    { "id": "voth", "title": "Time and Work in Eighteenth-Century London", "author": "Hans-Joachim Voth, Journal of Economic History 58", "year": "1998", "url": "https://www.jvoth.com/Time_and_Work_JEH.pdf", "note": "Working hours from court witnesses around 1800. London, not the countryside, so it is only a guide to a farm day." },
+    { "id": "boyer-poor", "title": "English Poor Laws", "author": "George Boyer, EH.Net Encyclopedia", "year": "", "url": "https://eh.net/encyclopedia/english-poor-laws/", "note": "A scholarly overview by a leading historian of the poor law. National figures; parishes varied a great deal." },
+    { "id": "parl-income-tax", "title": "War and the coming of income tax (Living Heritage)", "author": "UK Parliament", "year": "", "url": "https://www.parliament.uk/about/living-heritage/transformingsociety/private-lives/taxation/overview/incometax/", "note": "Parliament's own short history. Reliable on dates; brief on detail." },
+    { "id": "cousins", "title": "The Failure of the First Income Tax", "author": "K. Cousins, Journal of Legal History 39", "year": "2018", "url": "https://eprints.whiterose.ac.uk/id/eprint/129898/19/The%20Failure%20of%20the%20First%20Income%20Tax-A%20Tale%20of%20Commercial%20Tax%20Evaders_.pdf", "note": "A legal historian on how the wartime tax worked and why it ended." },
+    { "id": "hansard-1806", "title": "Property Duty Bill debate, 12 May 1806", "author": "Hansard", "year": "1806", "url": "https://api.parliament.uk/historic-hansard/commons/1806/may/12/property-duty-bill", "note": "The debate record, where farmers' taxable profit was put at about three-quarters of their rent. Ministers were selling the bill." },
+    { "id": "hansard-1836", "title": "Commutation of Tithes debate, 25 March 1836", "author": "Hansard", "year": "1836", "url": "https://api.parliament.uk/historic-hansard/commons/1836/mar/25/commutation-of-tithes-england", "note": "MPs describing how tithe was paid before reform. Speakers chose examples to argue a case, so the figures are illustrations." },
+    { "id": "sutherland", "title": "Tithes and the Rural Clergyman in Jane Austen's England", "author": "Eileen Sutherland, Persuasions 16 (JASNA)", "year": "1994", "url": "https://jasna.org/persuasions/printed/number16/sutherland.pdf", "note": "An Austen society article. Readable and well sourced, but written for enthusiasts rather than historians." },
+    { "id": "hansard-1831", "title": "Residence of the Clergy debate, 14 February 1831", "author": "Hansard (House of Lords)", "year": "1831", "url": "https://api.parliament.uk/historic-hansard/lords/1831/feb/14/residence-of-the-clergy", "note": "The Bishop of London cites the 1811 returns for an average living of about £185. He was defending clergy incomes, and the figure was disputed in the same debate." },
+    { "id": "gedmartin", "title": "The uses and abuses of advowsons", "author": "Ged Martin", "year": "", "url": "https://gedmartin.net/martinalia-mainmenu-3/438-the-uses-and-abuses-of-advowsons", "note": "An essay by a retired historian on his own site. Knowledgeable, but not peer-reviewed." },
+    { "id": "adams-1825", "title": "The Complete Servant", "author": "Samuel and Sarah Adams", "year": "1825", "url": "https://www.gutenberg.org/ebooks/69487", "note": "A guide by a former butler and housekeeper. It says what households should keep, not what they did, and it is fourteen years later than this day." },
+    { "id": "baines-1823", "title": "Assessed taxes, from Baines's Directory (1823), transcribed", "author": "GENUKI", "year": "1823", "url": "https://www.blunham.com/big/eng/YKS/YRY/General/Tax1823.html", "note": "A volunteer transcription of a contemporary table. Window rates date from 1808; other rates may have changed after 1811." },
+    { "id": "parl-18c-taxes", "title": "Taxes the 18th century way (Living Heritage)", "author": "UK Parliament", "year": "", "url": "https://www.parliament.uk/about/living-heritage/transformingsociety/private-lives/taxation/overview/taxes18thcentury/", "note": "Parliament's short history of land tax, excise and assessed taxes." },
+    { "id": "nottingham-quarter-days", "title": "Dating documents: feast days and quarter days", "author": "University of Nottingham Manuscripts and Special Collections", "year": "", "url": "https://nottingham.ac.uk/manuscriptsandspecialcollections/researchguidance/datingdocuments/feastday.aspx", "note": "An archive's research guide. Reliable on the calendar." },
+    { "id": "regency-dining", "title": "Regency dining: dinnertime", "author": "Rachel Knowles, Regency History", "year": "", "url": "https://www.regencyhistory.net/blog/regency-dining-dinnertime", "note": "An enthusiast's blog that quotes Austen's letters from Le Faye's standard edition. The letters were not checked directly." },
+    { "id": "umich-breakfast", "title": "Dining with Jane Austen I: Breakfast in Georgian England", "author": "Juli McLoone, University of Michigan Library", "year": "2018", "url": "https://blogs.lib.umich.edu/beyond-reading-room/dining-jane-austen-i-breakfast-georgian-england", "note": "A library curator's blog post drawing on its collections." }
+  ]
+}

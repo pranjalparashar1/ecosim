@@ -1,476 +1,591 @@
-// The shell: holds the game, and shows who is talking, the price, the drawers, the savings and the notebook.
+// Runs the page: loads the day, draws the parish, and answers taps.
 
-import { h, play, reduceMotion, s, toast } from './dom.js';
-import { inr, usd } from './format.js';
 import {
-  COMMITS, HIGHEST, LOWEST, TRIES, amount, calendar, canMove, canOffer, canPass, goalOf, introLines, isNew, lesson, newGame, reduce, restore, shops,
-} from './game.js';
-import { DOLLAR_NOTE, FACE, GOAL_ICONS, ITEMS, NEWS, RUPEE_NOTE } from './pictures.js';
-import { trackPresses } from './press.js';
-import { line, shape, traceAll } from './sketch.js';
-import { body, createStage, draw, startBreathing } from './stage.js';
-import { KEYS, onStorageFail, read, write } from './storage.js';
-import { CALM, DAYS, EVENTS, GOALS, NOTE, PEOPLE, REPLIES, SAYS } from './town.js';
-import { startUpdates } from './updates.js';
-import { BUILD, ONE_FILE, VERSION } from './version.js';
+  clockLabel, compareAt, entryAt, flowById, hoursAwake, imagePrompts, lifeById, lightAt,
+  nextScene, orderedLives, placeById, previousScene, sceneAt, scenesOf, sourcesFor, toMinutes, whoIsAt,
+} from './engine.js';
+import { drawMap, placeholderScene } from './map.js';
+import { BUILD } from './version.js';
 
-// `pace` is how long a customer's answer stays up before the next one steps up, in milliseconds.
-const APP = { version: VERSION, build: BUILD, lastError: null, dev: null, pace: 1500, log: () => {} };
-window.APP = APP;
+const CONTENT_URL = 'content/regency-1811.json';
+const SAVE_KEY = 'wenbury-1811';
+const PLAY_SPEED = 24; // game minutes per real second
 
-/* ---------- Error net ---------- */
+const $ = (id) => document.getElementById(id);
 
-function caught(error) {
-  APP.lastError = error;
-  APP.log(`error: ${error?.message ?? error}`);
-  toast('Something went off. Tap to reload.', { onTap: () => location.reload() });
-}
-window.addEventListener('error', (e) => caught(e.error ?? e.message));
-window.addEventListener('unhandledrejection', (e) => caught(e.reason));
-onStorageFail(() => toast('This browser won’t save your place. You can still play.'));
-
-/* ---------- State ---------- */
-
-let state = restore(read(KEYS.game)) ?? newGame(Date.now());
-APP.state = () => state;
-
-function commit(action) {
-  if (APP.dev?.dryRun && COMMITS.has(action.type)) {
-    APP.dev.blocked(action.type);
-    return false;
+function h(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key === 'class') node.className = value;
+    else if (key === 'style') node.setAttribute('style', value);
+    else node.setAttribute(key, value === true ? '' : value);
   }
-  const next = reduce(state, action);
-  if (next === state) return false;
-  APP.log(`${action.type} ${action.by ?? ''} at year ${state.year + 1} day ${state.day + 1}`);
-  state = next;
-  write(KEYS.game, JSON.stringify(state));
-  return true;
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
 }
 
-/* ---------- The page ---------- */
+const state = {
+  content: null,
+  map: null,
+  life: null,
+  minutes: 0,
+  playing: false,
+  money: false,
+  moneyFocus: null,
+  sheet: null, // { kind, id }
+  openObject: null,
+  shownScene: null,
+};
 
-const root = document.getElementById('app');
-const stage = createStage();
-const icon = (picture, size = 28) => s('svg', { viewBox: `0 0 ${size} ${size}`, 'aria-hidden': 'true' }, draw(picture));
-const HOUSE = { wash: [], ink: [line([5, 14], [14, 6], [23, 14]), line([8, 12], [8, 23], [20, 23], [20, 12]), line([12, 23], [12, 17], [16, 17], [16, 23])] };
-const NOTEBOOK = { wash: [], ink: [shape([7, 5], [22, 5], [22, 23], [7, 23]), line([11, 5], [11, 23]), line([14, 10], [19, 10]), line([14, 14], [19, 14])] };
-const CROSS = { wash: [], ink: [line([7, 7], [21, 21]), line([21, 7], [7, 21])] };
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVE_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
 
-const iconButton = ({ part }, label, picture, onclick) => h('button', { class: 'icon', type: 'button', 'data-part': part, 'data-press': true, 'aria-label': label, onclick }, icon(picture));
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ life: state.life, minutes: state.minutes, started: true }));
+  } catch {
+    // Private browsing can refuse storage. The page works without it.
+  }
+}
 
-const goalIcon = h('div', { class: 'goal-icon' });
-const goalBar = h('i');
-const goalSum = h('b');
-const daysLeft = h('span');
-const gain = h('b', { class: 'gain', 'aria-hidden': 'true' });
-const goal = h('div', { class: 'goal', 'data-part': 'goal' }, goalIcon, h('div', { class: 'bar' }, goalBar), daysLeft, goalSum, gain);
-const news = h('section', { class: 'news', 'data-part': 'news', 'aria-live': 'polite' });
-const panel = h('section', { class: 'panel', 'data-part': 'actions' });
-const bookButton = iconButton({ part: 'notebook' }, 'Notebook', NOTEBOOK, openBook);
-const top = h('header', { class: 'top' }, goal, bookButton, iconButton({ part: 'home' }, 'Home', HOUSE, goHome));
+function toast(text) {
+  const node = $('toast');
+  node.textContent = text;
+  node.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { node.hidden = true; }, 2200);
+}
 
-const name = h('h1', { class: 'name' }, 'The Dollar Counter');
-const homeActions = h('div', { class: 'home-actions' });
-const home = h('section', { class: 'home', 'data-part': 'home-screen' }, name, homeActions,
-  h('button', { class: 'version', type: 'button', 'data-part': 'version', onclick: versionTapped }, `Version ${VERSION}`));
-const book = h('dialog', { class: 'book', 'data-part': 'book', 'aria-label': 'Notebook' });
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = h('textarea', { style: 'position:fixed;opacity:0' }, text);
+    document.body.append(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  }
+  toast('Copied');
+}
 
-root.append(stage.svg, top, news, panel, home);
-document.body.append(book);
+// ---- Tags and sources -------------------------------------------------------
 
-const onItsSide = matchMedia('(max-height: 480px) and (orientation: landscape)');
+function tagMark(tag) {
+  const spec = state.content.tags[tag];
+  if (!spec) return null;
+  return h('span', { class: `tag tag-${tag}`, title: spec.label, 'aria-label': spec.label }, spec.mark);
+}
 
-/** Gives the scene whatever room the words and buttons leave. */
-function fit() {
-  const screen = { width: innerWidth, height: innerHeight };
-  const box = { left: 0, right: innerWidth };
-  if (root.dataset.view === 'home') {
-    stage.fit(onItsSide.matches ? { left: 0, right: homeActions.getBoundingClientRect().left, top: 0, bottom: innerHeight }
-      : { ...box, top: name.getBoundingClientRect().bottom, bottom: homeActions.getBoundingClientRect().top - 12 }, screen);
-  } else if (onItsSide.matches) {
-    stage.fit({ left: 0, right: panel.offsetLeft, top: top.offsetHeight, bottom: innerHeight }, screen);
+function sourceLine(ids) {
+  const sources = sourcesFor(state.content, ids);
+  if (!sources.length) return null;
+  return h('p', { class: 'sources-inline' }, 'Source: ',
+    sources.map((s, i) => [i ? '; ' : '', h('a', { href: s.url, target: '_blank', rel: 'noopener' }, `${s.author.split(',')[0]}${s.year ? `, ${s.year}` : ''}`)]));
+}
+
+// ---- The map and the clock --------------------------------------------------
+
+function positions() {
+  return state.content.lives.map((life) => [life.id, entryAt(life, state.minutes).place]);
+}
+
+function render() {
+  const { content } = state;
+  state.map.placeTokens(positions(), state.life);
+  const life = state.life ? lifeById(content, state.life) : null;
+  state.map.markPlace(life ? entryAt(life, state.minutes).place : null);
+
+  $('time').textContent = clockLabel(state.minutes);
+  $('slider').value = String(state.minutes);
+  document.body.dataset.light = lightAt(state.minutes);
+  $('play').textContent = state.playing ? '❚❚' : '▶';
+  $('play').setAttribute('aria-label', state.playing ? 'Pause' : 'Play the day');
+
+  const now = $('now');
+  if (life) {
+    const entry = entryAt(life, state.minutes);
+    const place = placeById(content, entry.place);
+    now.replaceChildren(
+      h('button', { class: 'now-chip', type: 'button', style: `--life:${life.color}`, onclick: () => openPanel('lives') },
+        h('span', { class: 'dot' }), h('strong', {}, life.name), ' ', h('span', { class: 'muted' }, life.role)),
+      h('p', { class: 'now-line' }, entry.doing, h('span', { class: 'muted' }, ` · ${place.name}`)),
+    );
   } else {
-    stage.fit({ ...box, top: news.offsetTop + news.offsetHeight, bottom: panel.offsetTop - 8 }, screen);
+    now.replaceChildren(h('p', { class: 'now-line' }, 'Everyone in the parish. ', h('button', { type: 'button', class: 'link', onclick: () => openPanel('lives') }, 'Choose a life to follow')));
   }
-  point();
 }
-window.addEventListener('resize', fit);
 
-/* ---------- Pieces ---------- */
+function setMinutes(minutes, { fromPlay = false } = {}) {
+  const { content } = state;
+  const min = toMinutes(content.meta.dayStart);
+  const max = toMinutes(content.meta.dayEnd);
+  const before = state.minutes;
+  state.minutes = Math.max(min, Math.min(max, minutes));
+  if (state.minutes >= max) state.playing = false;
+  render();
+  if (state.life) {
+    const life = lifeById(content, state.life);
+    const scene = sceneAt(life, state.minutes);
+    const crossed = scene && scene.minutes > before && scene.minutes <= state.minutes;
+    if (fromPlay && crossed) {
+      state.playing = false;
+      state.minutes = scene.minutes;
+      render();
+      showScene(life.id, scene.index);
+    } else if (!fromPlay && state.sheet?.kind === 'scene') {
+      if (scene) showScene(life.id, scene.index, { quiet: true });
+      else closeSheet();
+    }
+  }
+  save();
+}
 
-const EASE_OUT = 'cubic-bezier(0.25, 0.6, 0.3, 1)';
-const GUARD = 300; // A tap that ended a step must not also end the next.
-let shownAt = 0;
+let lastFrame = 0;
+function playLoop(now) {
+  if (!state.playing) return;
+  const dt = lastFrame ? (now - lastFrame) / 1000 : 0;
+  lastFrame = now;
+  setMinutes(state.minutes + dt * PLAY_SPEED, { fromPlay: true });
+  if (state.playing) requestAnimationFrame(playLoop);
+}
 
-/** A slip of paper that moves the game on. */
-function button(label, { part, onpick, className = 'choice' }) {
+function togglePlay() {
+  const max = toMinutes(state.content.meta.dayEnd);
+  if (!state.playing && state.minutes >= max) setMinutes(toMinutes(state.content.meta.dayStart));
+  state.playing = !state.playing;
+  lastFrame = 0;
+  if (state.playing) {
+    if (state.sheet?.kind === 'scene') closeSheet();
+    requestAnimationFrame(playLoop);
+  }
+  render();
+}
+
+function step(direction) {
+  state.playing = false;
+  const life = state.life ? lifeById(state.content, state.life) : null;
+  if (life) {
+    const scene = direction > 0 ? nextScene(life, state.minutes) : previousScene(life, state.minutes);
+    if (scene) {
+      state.minutes = scene.minutes;
+      render();
+      save();
+      showScene(life.id, scene.index);
+      return;
+    }
+    if (direction > 0) {
+      setMinutes(toMinutes(state.content.meta.dayEnd));
+      toast(`End of ${life.name}'s day`);
+      return;
+    }
+  }
+  setMinutes(Math.round((state.minutes + direction * 60) / 30) * 30);
+}
+
+// ---- The sheet: a scene, a place or a flow ----------------------------------
+
+function openSheet(kind, id, body) {
+  state.sheet = { kind, id };
+  $('sheet-body').replaceChildren(...body);
+  const sheet = $('sheet');
+  sheet.hidden = false;
+  sheet.dataset.kind = kind;
+  document.body.classList.add('has-sheet');
+  requestAnimationFrame(() => focusMap(sheetPlace()));
+}
+
+/** The place the open sheet is about, so the map can keep it in view. */
+function sheetPlace() {
+  const sheet = state.sheet;
+  if (!sheet) return null;
+  if (sheet.kind === 'place') return sheet.id;
+  if (sheet.kind === 'flow') return flowById(state.content, sheet.id).from;
+  if (sheet.kind === 'scene') {
+    const [lifeId, index] = sheet.id.split(':');
+    return scenesOf(lifeById(state.content, lifeId))[Number(index)].place;
+  }
+  return null;
+}
+
+/** On a phone the sheet covers the lower map, so slide the map up until the place shows. */
+function focusMap(placeId) {
+  const wrap = $('map');
+  const sheet = $('sheet');
+  const narrow = window.matchMedia('(max-width: 899px)').matches;
+  if (!placeId || !narrow || sheet.hidden) {
+    wrap.style.transform = '';
+    return;
+  }
+  const place = placeById(state.content, placeId);
+  const svg = state.map.svg;
+  const box = svg.getBoundingClientRect();
+  const stage = wrap.parentElement.getBoundingClientRect();
+  const scale = Math.min(box.width / 360, box.height / 640);
+  const drawnTop = box.top + (box.height - 640 * scale) / 2;
+  const current = Number(wrap.style.transform.match(/-?[\d.]+/)?.[0] ?? 0);
+  const placeY = drawnTop - current + place.y * scale;
+  const visibleBottom = Math.min(stage.bottom, sheet.getBoundingClientRect().top);
+  const target = stage.top + 56 + (visibleBottom - stage.top - 56) / 2;
+  const shift = Math.min(0, Math.max(-(stage.height * 0.6), target - placeY));
+  wrap.style.transform = `translateY(${Math.round(shift)}px)`;
+}
+
+function closeSheet() {
+  state.sheet = null;
+  state.openObject = null;
+  $('sheet').hidden = true;
+  document.body.classList.remove('has-sheet');
+  focusMap(null);
+  if (state.money) state.map.highlightFlow(state.moneyFocus);
+}
+
+function sceneArt(life, scene) {
+  const place = placeById(state.content, scene.place);
+  if (scene.image) {
+    return h('figure', { class: 'art' }, h('img', { src: scene.image, alt: scene.title, loading: 'lazy' }));
+  }
+  const prompt = `${scene.prompt} ${state.content.meta.styleSentence}`;
+  return h('figure', { class: 'art art-placeholder' },
+    placeholderScene(place.kind, lightAt(scene.minutes)),
+    h('figcaption', {}, 'Picture to come. ',
+      h('button', { type: 'button', class: 'link', onclick: () => copy(prompt) }, 'Copy its prompt')));
+}
+
+function objectButton(life, scene, object, i) {
+  const open = state.openObject === i;
   return h('button', {
-    class: className, type: 'button', 'data-part': part, 'data-press': true,
+    type: 'button',
+    class: `object${open ? ' is-open' : ''}`,
+    'aria-expanded': open ? 'true' : 'false',
     onclick: () => {
-      if (performance.now() - shownAt < GUARD) return;
-      shownAt = performance.now();
-      onpick();
+      state.openObject = open ? null : i;
+      showScene(life.id, scene.index, { quiet: true });
     },
-  }, label);
+  }, object.name);
 }
 
-const appear = (el, distance = 10) =>
-  play(el, [{ opacity: 0, transform: `translateY(${distance}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE_OUT });
-
-/** Fills the space over the scene with what someone says, or with news. A speaker's words point at them. */
-function say(text, { from, name, art } = {}) {
-  const key = text ? `${state.year} ${state.day} ${state.line.length} ${state.tries} ${text}` : '';
-  if (news.dataset.key === key) return;
-  news.dataset.key = key;
-  news.replaceChildren(...(text ? [h('div', { class: from ? 'slip voice lit' : 'slip lit', 'data-from': from },
-    art && icon(art, from ? 28 : 80), h('p', {}, name && h('b', {}, name), text))] : []));
-  if (!text) return;
-  if (from && art) news.querySelector('svg').setAttribute('viewBox', '-13 -13 26 26');
-  point();
-  appear(news.firstChild, from ? 8 : -12);
+function objectNote(object) {
+  const flow = object.flow ? flowById(state.content, object.flow) : null;
+  const linked = object.life ? lifeById(state.content, object.life) : null;
+  return h('div', { class: 'object-note' },
+    h('p', {}, tagMark(object.tag), ' ', object.note),
+    sourceLine(object.src),
+    h('div', { class: 'note-actions' },
+      flow && h('button', { type: 'button', class: 'pill', onclick: () => showFlow(flow.id, { turnOn: true }) }, `See the ${state.content.flowTypes[flow.type].label.toLowerCase()} on the map`),
+      linked && h('button', { type: 'button', class: 'pill', onclick: () => chooseLife(linked.id, { keepTime: true }) }, `Follow ${linked.name}`)));
 }
 
-/** Aims the tail of a speech bubble at whoever is talking. */
-function point() {
-  const bubble = news.querySelector('.voice');
-  if (!bubble) return;
-  const { left, width } = bubble.getBoundingClientRect();
-  bubble.style.setProperty('--tail', `${Math.min(width - 34, Math.max(20, stage.across(bubble.dataset.from) - left - 8))}px`);
+function showScene(lifeId, index, { quiet = false } = {}) {
+  const life = lifeById(state.content, lifeId);
+  const scenes = scenesOf(life);
+  const scene = scenes[index];
+  if (!scene) return;
+  if (state.shownScene !== `${lifeId}:${index}`) state.openObject = null;
+  state.shownScene = `${lifeId}:${index}`;
+  const place = placeById(state.content, scene.place);
+  const open = state.openObject !== null ? scene.objects[state.openObject] : null;
+  const parent = life.parent ? lifeById(state.content, life.parent) : null;
+  openSheet('scene', `${lifeId}:${index}`, [
+    h('p', { class: 'kicker', style: `--life:${life.color}` }, h('span', { class: 'dot' }), `${clockLabel(scene.minutes)} · ${place.name}`),
+    h('h2', {}, scene.title),
+    sceneArt(life, scene),
+    h('p', { class: 'scene-text' }, tagMark(scene.tag), ' ', scene.text),
+    sourceLine(scene.src),
+    h('p', { class: 'objects-label' }, 'Look closer'),
+    h('div', { class: 'objects' }, scene.objects.map((object, i) => objectButton(life, scene, object, i))),
+    open && objectNote(open),
+    h('div', { class: 'scene-nav' },
+      h('button', { type: 'button', class: 'pill', disabled: index === 0 ? true : null, onclick: () => step(-1) }, '‹ Earlier'),
+      h('span', { class: 'muted' }, `${index + 1} of ${scenes.length}`),
+      h('button', { type: 'button', class: 'pill pill-strong', onclick: () => step(1) }, index === scenes.length - 1 ? 'End of day ›' : 'Next ›')),
+    parent && h('p', { class: 'muted small' }, `Part of ${parent.name}'s day. `,
+      h('button', { type: 'button', class: 'link', onclick: () => chooseLife(parent.id, { keepTime: true }) }, `Back to ${parent.name}`)),
+  ]);
+  $('sheet').scrollTop = quiet ? $('sheet').scrollTop : 0;
 }
 
-/** What has been saved, what it is for, and how long is left. */
-function drawGoal() {
-  const { key, name: thing, cost } = goalOf(state);
-  if (goalIcon.dataset.key !== key) goalIcon.replaceChildren(icon(GOAL_ICONS[key]));
-  goalIcon.dataset.key = key;
-  goalBar.style.transform = `scaleX(${Math.min(1, state.saved / cost)})`;
-  goalSum.textContent = `${inr(state.saved)} of ${inr(cost)}`;
-  const left = DAYS - state.day;
-  daysLeft.textContent = left > 1 ? `${left} days left` : left === 1 ? 'Last day' : 'Diwali';
-  goal.setAttribute('aria-label', `Saved for ${thing}`);
+function showPlace(placeId) {
+  const { content } = state;
+  const place = placeById(content, placeId);
+  const here = whoIsAt(content, placeId, state.minutes);
+  const homeOf = content.lives.filter((life) => life.home === placeId);
+  const flows = content.flows.filter((f) => f.from === placeId || f.to === placeId);
+  openSheet('place', placeId, [
+    h('p', { class: 'kicker' }, clockLabel(state.minutes)),
+    h('h2', {}, place.name),
+    h('p', {}, place.note),
+    homeOf.length > 0 && h('p', { class: 'muted' }, 'Home of ', homeOf.map((l, i) => [i ? ' and ' : '', l.name]), '.'),
+    here.length > 0 && h('div', { class: 'here' },
+      h('p', { class: 'objects-label' }, 'Here now'),
+      here.map((life) => h('button', { type: 'button', class: 'row', style: `--life:${life.color}`, onclick: () => chooseLife(life.id, { keepTime: true }) },
+        h('span', { class: 'dot' }), h('span', {}, h('strong', {}, life.name), ` ${entryAt(life, state.minutes).doing.toLowerCase()}`)))),
+    flows.length > 0 && h('div', {},
+      h('p', { class: 'objects-label' }, 'Money in and out'),
+      h('div', { class: 'objects' }, flows.map((flow) => h('button', { type: 'button', class: 'object', style: `--flow:${content.flowTypes[flow.type].color}`, onclick: () => showFlow(flow.id, { turnOn: true }) },
+        h('span', { class: 'swatch' }), `${content.flowTypes[flow.type].label}: ${flow.from === placeId ? 'out' : 'in'}`)))),
+  ]);
 }
 
-function showGain(earned) {
-  if (!earned) return;
-  gain.textContent = `${earned > 0 ? '+' : ''}${inr(earned)}`;
-  play(gain, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'translateY(12px)', opacity: 1, offset: 0.25 }, { transform: 'translateY(8px)', opacity: 1, offset: 0.8 }, { transform: 'none', opacity: 0 }], { duration: 1400, easing: EASE_OUT });
+function showFlow(flowId, { turnOn = false } = {}) {
+  const { content } = state;
+  const flow = flowById(content, flowId);
+  if (turnOn && !state.money) setMoney(true);
+  state.map.highlightFlow(flow.id);
+  const spec = content.flowTypes[flow.type];
+  const from = placeById(content, flow.from);
+  const to = placeById(content, flow.to);
+  openSheet('flow', flowId, [
+    h('p', { class: 'kicker', style: `--life:${spec.color}` }, h('span', { class: 'dot' }), spec.label),
+    h('h2', {}, `${from.name} → ${to.name}`),
+    h('p', {}, flow.line),
+    h('p', { class: 'amount' }, tagMark(flow.tag), ' ', flow.amount),
+    sourceLine(flow.src),
+    h('div', { class: 'note-actions' },
+      h('button', { type: 'button', class: 'pill', onclick: () => { state.moneyFocus = flow.type; closeSheet(); renderLegend(); } }, `All ${spec.label.toLowerCase()}`),
+      h('button', { type: 'button', class: 'pill', onclick: () => { state.moneyFocus = null; closeSheet(); renderLegend(); } }, 'All money')),
+  ]);
 }
 
-/* ---------- The counter's panel: a drawer either side of the price ---------- */
+// ---- Money overlay ----------------------------------------------------------
 
-const MOST_NOTES = 24;
-function drawer({ part }, note) {
-  const under = h('small');
-  const pile = s('svg', { class: 'pile', viewBox: '0 0 72 60', 'aria-hidden': 'true' });
-  const sum = h('b');
-  let shown = -1;
-  return {
-    el: h('div', { class: 'drawer', 'data-part': part }, pile, sum, under),
-    set(count, text, more = '') {
-      under.textContent = more;
-      const n = Math.min(MOST_NOTES, Math.ceil(count));
-      if (n !== shown) {
-        shown = n;
-        pile.replaceChildren(...Array.from({ length: n }, (_, i) => {
-          const el = draw(note, 3 + (i % 5));
-          el.setAttribute('transform', `translate(${n > 12 ? 18 + Math.floor(i / 12) * 34 : 36} ${51 - (i % 12) * 3.8})`);
-          return el;
-        }));
-      }
-      if (sum.textContent === text) return;
-      sum.textContent = text;
-      play(sum, [{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 240, easing: EASE_OUT });
+function setMoney(on) {
+  state.money = on;
+  state.moneyFocus = null;
+  state.map.setMoney(on);
+  state.map.highlightFlow(null);
+  $('nav-money').setAttribute('aria-pressed', on ? 'true' : 'false');
+  document.body.classList.toggle('money-on', on);
+  renderLegend();
+  if (on) toast('Tap a line to see who pays whom');
+}
+
+function renderLegend() {
+  const legend = $('legend');
+  legend.hidden = !state.money;
+  if (!state.money) return;
+  const { flowTypes } = state.content;
+  legend.replaceChildren(...Object.entries(flowTypes).map(([type, spec]) => h('button', {
+    type: 'button',
+    class: `legend-item${state.moneyFocus === type ? ' is-on' : ''}`,
+    style: `--flow:${spec.color}`,
+    'aria-pressed': state.moneyFocus === type ? 'true' : 'false',
+    onclick: () => {
+      state.moneyFocus = state.moneyFocus === type ? null : type;
+      state.map.highlightFlow(state.moneyFocus);
+      renderLegend();
     },
-  };
-}
-const rupees = drawer({ part: 'rupees' }, RUPEE_NOTE);
-const dollars = drawer({ part: 'dollars' }, DOLLAR_NOTE);
-
-const HOLD = { wait: 380, every: 90 };
-/** − or +. Holding it down keeps it going. */
-function nudger({ part }, by, label, sign) {
-  let timer;
-  let held = false;
-  const stop = () => clearTimeout(timer);
-  const again = () => { held = true; setPrice(by); timer = setTimeout(again, HOLD.every); };
-  return h('button', {
-    class: 'nudge', type: 'button', 'data-part': part, 'data-press': true, 'aria-label': label,
-    onpointerdown: () => { held = false; stop(); timer = setTimeout(again, HOLD.wait); },
-    onpointerup: stop, onpointerleave: stop, onpointercancel: stop,
-    onclick: () => { if (!held) setPrice(by); held = false; },
-  }, sign);
-}
-const price = h('output', { class: 'price', 'data-part': 'price' });
-const less = nudger({ part: 'less' }, -1, 'One rupee less', '−');
-const more = nudger({ part: 'more' }, 1, 'One rupee more', '+');
-const which = h('span');
-const pass = h('button', { class: 'choice', type: 'button', 'data-part': 'pass', 'data-press': true, onclick: () => decide('pass') }, 'Say no');
-const deal = h('button', { class: 'choice primary', type: 'button', 'data-part': 'offer', 'data-press': true, onclick: () => decide(amount(state) ? 'offer' : 'pass') });
-const note = h('p', { class: 'note-line', 'data-part': 'note', 'aria-live': 'polite' });
-const counter = h('div', { class: 'counter' }, note, rupees.el,
-  h('div', { class: 'sign' }, less, h('p', {}, which, price, h('span', {}, 'for $1')), more),
-  dollars.el, h('div', { class: 'answers' }, deal, pass));
-
-function drawDrawers() {
-  rupees.set(state.rupees / (NOTE * CALM), inr(state.rupees));
-  dollars.set(state.dollars / NOTE, usd(state.dollars), state.dollars ? `paid ${inr(Math.round(state.paid / state.dollars))}` : '');
-  // The dollar drawer first appears when there is something in it.
-  dollars.el.style.visibility = state.dollars || state.taught || state.day || state.today ? '' : 'hidden';
+  }, h('span', { class: `swatch${spec.dashed ? ' dashed' : ''}` }), spec.label)));
+  state.map.highlightFlow(state.moneyFocus);
 }
 
-function drawOffer() {
-  const { wants } = state.line[0];
-  const size = amount(state);
-  which.textContent = wants ? 'You ask' : 'You pay';
-  price.textContent = inr(state.price);
-  for (const [el, end] of [[less, LOWEST], [more, HIGHEST]]) {
-    el.disabled = state.price === end;
-    el.style.visibility = canMove(state) ? '' : 'hidden';
+// ---- Full panels: start, lives, compare, about ------------------------------
+
+function openPanel(kind, options = {}) {
+  state.playing = false;
+  render();
+  const body = { start: startPanel, lives: livesPanel, compare: comparePanel, about: aboutPanel }[kind](options);
+  $('panel-body').replaceChildren(...body);
+  const panel = $('panel');
+  panel.hidden = false;
+  panel.dataset.kind = kind;
+  panel.scrollTop = 0;
+  $('panel-close').focus({ preventScroll: true });
+}
+
+function closePanel() {
+  $('panel').hidden = true;
+  save();
+}
+
+function lifeCard(life, { small = false } = {}) {
+  const scenes = scenesOf(life);
+  return h('button', { type: 'button', class: `life-card${small ? ' small' : ''}${state.life === life.id ? ' is-current' : ''}`, style: `--life:${life.color}`, onclick: () => chooseLife(life.id) },
+    h('span', { class: 'life-badge' }, life.initial),
+    h('span', { class: 'life-text' },
+      h('strong', {}, life.name), h('span', { class: 'muted' }, ` ${life.role}`),
+      !small && h('span', { class: 'life-income' }, life.income),
+      h('span', { class: 'life-meta' }, `${scenes.length} scenes, from ${clockLabel(scenes[0].minutes)}`)));
+}
+
+function livesBlock() {
+  const { content } = state;
+  return content.lives.filter((l) => !l.parent).map((life) => {
+    const linked = content.lives.filter((l) => l.parent === life.id);
+    return h('div', { class: 'life-group' }, lifeCard(life), linked.map((l) => lifeCard(l, { small: true })));
+  });
+}
+
+function startPanel() {
+  const { meta } = state.content;
+  return [
+    h('p', { class: 'kicker' }, meta.date),
+    h('h1', {}, meta.title),
+    h('p', { class: 'lead' }, meta.subtitle),
+    h('p', { class: 'muted' }, meta.dateNote),
+    h('h3', {}, 'Choose a life'),
+    ...livesBlock(),
+    h('div', { class: 'note-actions' },
+      h('button', { type: 'button', class: 'pill', onclick: () => { closePanel(); chooseLife(null); } }, 'Just look at the parish'),
+      h('button', { type: 'button', class: 'pill', onclick: () => { closePanel(); setMoney(true); } }, 'Follow the money')),
+  ];
+}
+
+function livesPanel() {
+  return [h('h2', {}, 'Whose day?'), h('p', { class: 'muted' }, 'Each life is the same Thursday, seen in five scenes or fewer.'), ...livesBlock(),
+    state.life && h('button', { type: 'button', class: 'pill', onclick: () => { closePanel(); chooseLife(null); } }, 'Stop following anyone')];
+}
+
+function comparePanel({ minutes } = {}) {
+  const { content } = state;
+  const at = minutes ?? state.minutes;
+  const hours = content.meta.compareHours.map(toMinutes);
+  const rows = compareAt(content, at);
+  return [
+    h('h2', {}, `${clockLabel(at)} across the parish`),
+    h('div', { class: 'hours', role: 'group', 'aria-label': 'Hour to compare' },
+      hours.map((m) => h('button', { type: 'button', class: `hour${m === at ? ' is-on' : ''}`, 'aria-pressed': m === at ? 'true' : 'false', onclick: () => openPanel('compare', { minutes: m }) }, clockLabel(m).replace(':00', '')))),
+    h('div', { class: 'compare' }, rows.map(({ life, entry, place, asleep }) => {
+      const awake = hoursAwake(life, at);
+      return h('button', { type: 'button', class: `compare-row${life.parent ? ' linked' : ''}${asleep ? ' asleep' : ''}`, style: `--life:${life.color}`, onclick: () => { state.minutes = at; closePanel(); chooseLife(life.id, { keepTime: true }); } },
+        h('span', { class: 'life-badge' }, life.initial),
+        h('span', { class: 'compare-text' },
+          h('strong', {}, life.name), h('span', { class: 'muted' }, ` ${life.role}`),
+          h('span', { class: 'compare-doing' }, entry.doing),
+          h('span', { class: 'compare-meta' }, asleep ? place.name : `${place.name} · up ${awake < 1 ? 'under an hour' : `${Math.floor(awake)} hour${Math.floor(awake) === 1 ? '' : 's'}`}`)));
+    })),
+    h('p', { class: 'muted small' }, tagMark('recon'), ' The hours are reconstructions built from the sources in About.'),
+  ];
+}
+
+function aboutPanel() {
+  const { content } = state;
+  const { meta, about, tags, sources } = content;
+  const prompts = imagePrompts(content);
+  return [
+    h('h2', {}, 'About this'),
+    h('p', { class: 'lead' }, about.intro),
+    h('p', {}, meta.place),
+    h('h3', {}, 'What the marks mean'),
+    h('ul', { class: 'marks' }, Object.entries(tags).map(([tag, spec]) => h('li', {}, tagMark(tag), ' ', spec.label))),
+    h('h3', {}, 'What could not be checked'),
+    h('ul', {}, about.notes.map((note) => h('li', {}, note))),
+    h('h3', {}, 'Sources'),
+    h('ol', { class: 'source-list' }, sources.map((s) => h('li', {},
+      h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.title), h('span', { class: 'muted' }, `, ${s.author}${s.year ? `, ${s.year}` : ''}. `), s.note))),
+    h('details', { class: 'prompts' },
+      h('summary', {}, `Picture prompts (${prompts.length})`),
+      h('p', { class: 'muted' }, 'Every picture shares one style sentence:'),
+      h('p', { class: 'style-sentence' }, meta.styleSentence),
+      h('button', { type: 'button', class: 'pill', onclick: () => copy(prompts.map((p) => `${p.id}: ${p.title}\n${p.prompt}`).join('\n\n')) }, 'Copy all prompts'),
+      h('ul', { class: 'prompt-list' }, prompts.map((p) => h('li', {},
+        h('strong', {}, p.title), ' ', h('button', { type: 'button', class: 'link', onclick: () => copy(p.prompt) }, 'Copy'))))),
+    h('p', { class: 'muted small' }, `Version ${BUILD.startsWith('__') ? 'local' : BUILD.slice(0, 7)}. Austen's text is public domain; no imagery from any film or television adaptation is used.`),
+  ];
+}
+
+// ---- Choosing a life --------------------------------------------------------
+
+function chooseLife(lifeId, { keepTime = false } = {}) {
+  closePanel();
+  state.life = lifeId;
+  state.playing = false;
+  if (!lifeId) {
+    closeSheet();
+    render();
+    save();
+    return;
   }
-  deal.textContent = size ? `${wants ? 'Sell' : 'Buy'} ${usd(size)} for ${inr(size * state.price)}` : wants ? 'Sorry, no dollars left' : 'Sorry, not enough rupees';
-  deal.disabled = !canOffer(state) && !canPass(state);
-  pass.style.display = canPass(state) && size ? '' : 'none';
-}
-
-/** Whoever is at the counter, what they say, and what can be done about it. */
-function drawCustomer() {
-  const [person] = state.line;
-  const { wants, who, name: called } = person;
-  const lines = REPLIES[wants ? 'wants' : 'brings'];
-  const words = state.reply ? [lines[state.reply], state.taught && state.tries === TRIES - 1 && REPLIES.last].filter(Boolean).join(' ')
-    : PEOPLE[who].says.replace('{n}', usd(person.notes * NOTE));
-  say(words, { from: 'customer', name: state.reply ? null : called, art: ITEMS[who] });
-  stage.mood(state.reply ? 'sad' : 'happy');
-  stage.label(`At the counter: ${words} ${state.line.length - 1} more waiting.`);
-  const hint = lesson(state);
-  note.textContent = hint ? `Nani: ${SAYS[hint]}` : '';
-  drawOffer();
-}
-
-function drawTown() {
-  const { step, year } = state;
-  const bought = GOALS.slice(0, year + (step === 'done' ? 1 : 0)).map(({ key }) => key);
-  stage.town({ bought, shops: shops(state), festive: ['done', 'short'].includes(step) || bought.includes('lights') });
-}
-
-/** Kabir and Meera come one at a time on the first day. After that the line can be seen. */
-const inLine = () => (['morning', 'deal'].includes(state.step) ? state.line.slice(0, state.taught || state.day ? undefined : 1) : []);
-
-/* ---------- Playing ---------- */
-
-function setPrice(by) {
-  if (answering || !commit({ type: 'price', by })) return;
-  drawOffer();
-}
-
-let answering = null; // the timer while a customer's last words are up
-
-/** Makes the offer, or says no. They answer at once, and the next customer steps up a moment later. */
-function decide(type) {
-  if (answering || performance.now() - shownAt < GUARD) return;
-  shownAt = performance.now();
-  const waiting = state.line.length;
-  if (!commit({ type })) return;
-  navigator.vibrate?.(10);
-  if (state.line.length === waiting) { drawCustomer(); stage.shake(); return; }
-  const { result, wants, price: at, cost, earned } = state.last;
-  const words = REPLIES[result];
-  say(words, { from: 'customer' });
-  stage.label(words);
-  stage.mood({ gone: 'sad', refused: 'sad', just: 'flat' }[result] ?? 'happy');
-  if (at) stage.swap(wants);
-  note.textContent = !at || !wants ? '' : `Paid ${inr(cost)}, sold at ${inr(at)}. ${inr(Math.abs(earned))} ${earned < 0 ? 'lost' : 'earned'}.`;
-  drawDrawers();
-  drawGoal();
-  showGain(earned);
-  counter.dataset.answering = '';
-  answering = setTimeout(moveOn, APP.pace);
-}
-
-/** A tap while a customer is answering brings the next one at once. */
-function moveOn() {
-  clearTimeout(answering);
-  answering = null;
-  delete counter.dataset.answering;
-  shownAt = performance.now();
-  resume();
-}
-panel.addEventListener('click', () => { if (answering && performance.now() - shownAt > GUARD) moveOn(); });
-
-const page = (label) => {
-  panel.replaceChildren(button(label, { part: 'next', className: 'choice primary', onpick: goOn }));
-  shownAt = performance.now();
-  appear(panel.firstChild);
-  panel.firstChild.focus({ preventScroll: true });
-};
-
-const filled = (text) => text.replace('{n}', inr(goalOf(state).cost));
-
-/** The words and the button for each step without a customer. */
-function pages() {
-  const { step, beat, day } = state;
-  const key = calendar(state)[day];
-  const { bought, cost } = goalOf(state);
-  return {
-    intro: () => [filled(introLines(state)[beat]), { from: 'nani', name: 'Nani' }, beat < introLines(state).length - 1 ? 'Go on' : 'Open the counter'],
-    morning: () => (key ? [EVENTS[key].line, { art: NEWS[key] }, 'Open the counter'] : [SAYS.bye, { from: 'nani', name: 'Nani' }, 'Open the counter']),
-    evening: () => [state.today > 0 ? `${inr(state.today)} earned today.` : state.today < 0 ? `${inr(-state.today)} lost today.` : 'Nothing earned today.', {}, 'Next morning'],
-    done: () => [bought, {}, 'Go on'],
-    short: () => [`It’s Diwali. We’re ${inr(cost - state.saved)} short.`, {}, 'Try again'],
-  }[step]();
-}
-
-/** Draws the game as it stands. */
-function resume() {
-  const { step, beat, day, year, taught } = state;
-  const still = root.dataset.view !== 'play';
-  goal.style.visibility = step === 'intro' && year === 0 && beat === 0 ? 'hidden' : '';
-  bookButton.style.visibility = taught ? '' : 'hidden';
-  stage.evening(['evening', 'done', 'short'].includes(step));
-  stage.cast(step === 'intro' || !taught || (step === 'morning' && !calendar(state)[day]) ? 'nani' : 'nobody');
-  drawGoal();
-  drawTown();
-  stage.line(inLine(), { served: Boolean(state.last?.price), still });
-  if (step === 'deal') {
-    if (!counter.isConnected) panel.replaceChildren(counter);
-    drawDrawers();
-    drawCustomer();
-    deal.focus({ preventScroll: true });
-  } else {
-    const [words, look, label] = pages();
-    say(words, look);
-    stage.mood('happy');
-    stage.label(words);
-    page(label);
-    if (['done', 'short'].includes(step)) updates?.tryApply();
+  const life = lifeById(state.content, lifeId);
+  const scenes = scenesOf(life);
+  if (!keepTime) state.minutes = scenes[0].minutes;
+  render();
+  save();
+  const scene = sceneAt(life, state.minutes);
+  if (scene) showScene(life.id, scene.index);
+  else {
+    closeSheet();
+    toast(`${life.name}'s first scene is at ${clockLabel(scenes[0].minutes)}. Press play or ›.`);
   }
-  fit();
 }
 
-function goOn() {
-  const { step } = state;
-  if (!commit({ type: step === 'intro' ? 'beat' : 'next' })) return;
-  if (step === 'evening') stage.night();
-  resume();
-  if (step === 'morning' && !calendar(state)[state.day]) stage.cast('going');
+// ---- Start ------------------------------------------------------------------
+
+async function start() {
+  const response = await fetch(CONTENT_URL, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`Could not load ${CONTENT_URL}`);
+  state.content = await response.json();
+  const { content } = state;
+
+  state.map = drawMap($('map'), content, {
+    onPlace: (id) => showPlace(id),
+    onFlow: (id) => showFlow(id),
+  });
+
+  const measure = () => document.documentElement.style.setProperty('--clock-h', `${document.querySelector('.clock').offsetHeight}px`);
+  measure();
+  window.addEventListener('resize', () => { measure(); focusMap(sheetPlace()); });
+
+  const slider = $('slider');
+  slider.min = String(toMinutes(content.meta.dayStart));
+  slider.max = String(toMinutes(content.meta.dayEnd));
+  slider.addEventListener('input', () => {
+    state.playing = false;
+    setMinutes(Number(slider.value));
+  });
+
+  $('play').addEventListener('click', togglePlay);
+  $('prev').addEventListener('click', () => step(-1));
+  $('next').addEventListener('click', () => step(1));
+  $('sheet-close').addEventListener('click', closeSheet);
+  $('panel-close').addEventListener('click', closePanel);
+  $('panel').addEventListener('click', (event) => { if (event.target === $('panel')) closePanel(); });
+  $('brand').addEventListener('click', () => openPanel('start'));
+  $('nav-lives').addEventListener('click', () => openPanel('lives'));
+  $('nav-compare').addEventListener('click', () => openPanel('compare'));
+  $('nav-about').addEventListener('click', () => openPanel('about'));
+  $('nav-money').addEventListener('click', () => setMoney(!state.money));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (!$('panel').hidden) closePanel();
+      else if (state.sheet) closeSheet();
+    }
+    if (!$('panel').hidden || event.target.closest?.('input, textarea')) return;
+    if (event.key === 'ArrowRight') step(1);
+    if (event.key === 'ArrowLeft') step(-1);
+  });
+
+  const saved = load();
+  state.minutes = toMinutes(content.meta.dayStart);
+  if (saved.life && lifeById(content, saved.life)) state.life = saved.life;
+  if (Number.isFinite(saved.minutes)) {
+    state.minutes = Math.max(toMinutes(content.meta.dayStart), Math.min(toMinutes(content.meta.dayEnd), saved.minutes));
+  }
+  render();
+
+  if (!saved.started) openPanel('start');
+  else if (state.life) {
+    const scene = sceneAt(lifeById(content, state.life), state.minutes);
+    if (scene) showScene(state.life, scene.index);
+  }
+  if (orderedLives(content).length === 0) throw new Error('No lives in the content file');
 }
 
-/* ---------- The notebook: only what has been seen ---------- */
-
-const personPage = ([who, side]) => h('li', {},
-  s('svg', { viewBox: '-20 -82 40 84', 'aria-hidden': 'true' }, draw(body({ who, id: 3 }), 5), draw(FACE.happy, 5), s('g', { transform: 'translate(0 -69)' }, draw(ITEMS[who], 8))),
-  h('p', {}, side === 'wants' ? 'wants $' : 'has $'));
-
-function openBook() {
-  const people = Object.entries(state.book.people);
-  const seen = Object.entries(state.book.news);
-  const missing = Object.keys(PEOPLE).length - people.length;
-  book.replaceChildren(
-    h('header', {}, h('h2', {}, 'Notebook'), iconButton({ part: 'close-book' }, 'Close', CROSS, () => book.close())),
-    h('ul', { class: 'met' }, people.map(personPage),
-      Array.from({ length: missing }, () => h('li', { class: 'unmet', 'aria-label': 'Not met yet' }, '?'))),
-    seen.length > 0 && h('ul', { class: 'happened' }, seen.map(([key, { from, to }]) =>
-      h('li', {}, icon(NEWS[key], 80), h('p', {}, EVENTS[key].line), h('p', { class: 'moved' }, `${inr(from)} to ${inr(to)}`)))) || '');
-  book.showModal();
-  book.scrollTop = 0;
-}
-book.addEventListener('click', (e) => { if (e.target === book) book.close(); });
-
-/* ---------- Home ---------- */
-
-let sure = false;
-let doubt;
-/** Starting over loses the notebook too, so it takes a second tap. */
-function drawHome(asking = false) {
-  sure = asking;
-  clearTimeout(doubt);
-  if (asking) doubt = setTimeout(drawHome, 5000);
-  const fresh = isNew(state);
-  homeActions.replaceChildren(...[
-    button(fresh ? 'Start' : 'Carry on', { part: 'play', className: 'choice primary', onpick: enter }),
-    !fresh && button(asking ? 'Lose everything and start again?' : 'New game', { part: 'new-game', onpick: startOver }),
-  ].filter(Boolean));
-}
-
-function startOver() {
-  if (!sure) { drawHome(true); homeActions.querySelector('[data-part="new-game"]').focus({ preventScroll: true }); return; }
-  if (commit({ type: 'new' })) enter();
-}
-
-function enter() {
-  clearTimeout(doubt);
-  root.dataset.view = 'play';
-  resume();
-}
-
-function goHome() {
-  clearTimeout(answering);
-  answering = null;
-  delete counter.dataset.answering;
-  root.dataset.view = 'home';
-  stage.evening(false);
-  stage.line([]);
-  stage.cast('hosts');
-  drawTown();
-  drawHome();
-  shownAt = performance.now();
-  fit();
-  homeActions.querySelector('[data-part="play"]').focus({ preventScroll: true });
-  updates?.tryApply();
-}
-
-/* ---------- Keyboard, developer mode ---------- */
-
-window.addEventListener('keydown', (e) => {
-  const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
-  if (e.key === 'Tab' || by) document.documentElement.dataset.kbd = '';
-  if (!by || book.open || root.dataset.view !== 'play' || state.step !== 'deal') return;
-  e.preventDefault();
-  setPrice(by);
+start().catch((error) => {
+  $('map').replaceChildren(h('p', { class: 'loading' }, `Something went wrong loading the parish: ${error.message}`));
+  console.error(error);
 });
-window.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kbd; });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.setTheme());
 
-const DEV_TAPS = 7;
-let taps = [];
-function versionTapped() {
-  if (ONE_FILE) return;
-  const now = performance.now();
-  taps = [...taps.filter((t) => now - t < 2000), now];
-  if (taps.length < DEV_TAPS) return;
-  taps = [];
-  const on = read(KEYS.dev) === null;
-  write(KEYS.dev, on ? '1' : null);
-  toast(on ? 'Developer tools are on' : 'Developer tools are off');
-  if (on) startDev();
-  else APP.dev?.stop();
-}
-
-const startDev = async () => {
-  const { startDevMode } = await import('./dev-mode.js');
-  APP.dev = startDevMode(APP);
-};
-
-/* ---------- Start ---------- */
-
-trackPresses(document);
-startBreathing(reduceMotion);
-// Every move is saved, so a reload loses nothing once the page is hidden, a year has ended,
-// or the player is on the home screen.
-const updates = startUpdates({
-  isSafe: () => document.hidden || ['done', 'short'].includes(state.step) || root.dataset.view === 'home',
-  log: (text) => APP.log(text),
-});
-APP.updates = updates;
-goHome();
-document.fonts.ready.then(fit);
-
-if (document.documentElement.dataset.curtain) {
-  write(KEYS.curtain, null);
-  const lift = () => { delete document.documentElement.dataset.curtain; };
-  play(document.getElementById('curtain'), [{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease' }).then(lift, lift);
-}
-if (!ONE_FILE && read(KEYS.dev)) startDev();
-if (!ONE_FILE && new URLSearchParams(location.search).has('debug')) {
-  import('./debug.js').then(({ startDebug }) => startDebug(APP));
+if ('serviceWorker' in navigator && !BUILD.startsWith('__') && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }

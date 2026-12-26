@@ -1,10 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#f1ece0"/>
-  <!-- The rupee coin from the game, washed in ochre and drawn in ink, smiling. -->
-  <circle cx="262" cy="262" r="150" fill="#dfc487"/>
-  <g fill="none" stroke="#38332c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M256 104c88 2 152 70 150 154s-72 150-156 148-148-72-146-152 64-152 152-150Z"/>
-    <path d="M256 138c68 1 118 54 117 120s-56 118-121 116-116-56-114-119 50-118 118-117Z" stroke-width="8"/>
-    <path d="M206 232v8M306 232v8M200 294c28 30 84 32 112 0"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#efe7d2"/>
+  <rect y="40" width="64" height="24" fill="#a8b47b"/>
+  <rect y="50" width="64" height="14" fill="#dcc78f"/>
+  <rect x="24" y="16" width="10" height="28" fill="#b8b2a4"/>
+  <path d="M23 16 L29 8 L35 16 Z" fill="#8f897c"/>
+  <rect x="34" y="30" width="18" height="14" fill="#bdb6a8"/>
+  <path d="M33 30 L43 23 L53 30 Z" fill="#7a7468"/>
+  <circle cx="14" cy="38" r="6" fill="#6f8048"/>
+  <rect x="26.5" y="22" width="5" height="6" fill="#5d6670"/>
+  <circle cx="50" cy="14" r="4" fill="#a33a2e"/>
 </svg>
