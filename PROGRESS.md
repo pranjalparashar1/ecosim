@@ -10,22 +10,20 @@ This repo used to hold The Dollar Counter (a rupee-exchange game, version 5.0.0,
 
 ## Current state
 
-Version 1.0.0. The whole v1 scope of the handover is built, plus the optional servant view:
+Version 2.0.0. The illustrated edition of the piece is built and visually verified in a desktop browser:
 
-- A 2D illustrated map of the parish, drawn in SVG from the content file, with the great house and park, a manor house, church and rectory, three farms, labourers' cottages, the market town's inn, shops and militia quarters, the turnpike to London and a coach on it. The light changes from night to dawn, day and dusk.
-- Six lives with a timeline each. The four main lives have five scenes; the labourer has four and the housemaid four. Each scene has one or two lines of text, a picture placeholder with a "Copy its prompt" button, and two to four objects to tap for a one-line note.
-- The clock: play, pause, step to the previous or next scene, and a slider. Playing stops at each scene of the life being followed.
-- Money overlay: rent, tithe, poor rate and relief, taxes to the Crown, the living as patronage, and wages, as animated lines with moving coins. Tap a line for who pays whom, the rough amount and its source. A legend filters by kind.
-- Compare: the same hour across all six lives, with how long each has been up.
-- About: what the marks mean (✓ source, PP from the novel, ≈ approximate, ◇ reconstruction), what could not be checked, every source with a note on its slant, and all picture prompts with copy buttons.
-- Works offline once opened, and picks up new versions on the next open. The new service worker also removes The Dollar Counter's caches from any phone that had it.
+- **Watercolour portraits & panorama**: All six character portraits (`images/*-portrait.jpg`), a sweeping parish panorama cover (`images/parish-panorama.jpg`), and painted watercolour scenes for John Pollard's morning (`images/farmer-1.jpg` to `farmer-3.jpg`), all generated in the shared 1811 watercolour-and-ink style with no film or television likenesses.
+- **Bespoke scene illustrations**: `src/scenes.js` renders 25 tailored Regency ink-and-wash SVG vignettes for the remaining scenes so there are no generic placeholders anywhere.
+- **Upgraded 2D parish map**: `src/map.js` now draws Georgian Palladian and village architecture, candlelit dusk/night windows, autumn woodland, a stone bridge, compass rose, scale bar, and clickable circular portrait pins for all six lives.
+- **Visual navigation**: Added a fullscreen picture lightbox, clickable scene tick marks along the timeline slider, a **Scenes** illustrated gallery panel filterable by person, and visual scene strips inside every place sheet.
+- **Bug fixes**: Fixed falsy nodes rendering as literal `"null"` in sheets/panels, deep-flattened nested source links, and padded the map so the floating Now bar, Money legend, and toasts never overlap buildings or controls.
 
-Not checked on a device: nothing has been opened in a browser yet. The cloud workspace has no browser, so layout, animation, the bottom sheet and the map sliding up above it are untested. Only the content and logic are tested.
+Still unchecked on a physical iPhone (touch ergonomics, Home Screen safe areas, and sheet slide-up feel).
 
 ## Next steps
 
-1. pranjal opens it on his iPhone and says what feels off. The first things to look at are on the list below.
-2. Make the pictures: `docs/image-prompts.md` has the style sentence and a prompt per scene and per life. Save each picture under the file name given, put it in `images/`, and add `"image": "images/<file>"` to that scene in the content file.
+1. pranjal opens it on his iPhone and checks the "Only a phone can confirm" list below.
+2. Replace the remaining 25 SVG scene vignettes with painted watercolour JPEGs (`farmer-4.jpg`, `farmer-5.jpg`, `labourer-1.jpg`..`4.jpg`, `gentleman-1.jpg`..`5.jpg`, `landowner-1.jpg`..`5.jpg`, `housemaid-1.jpg`..`4.jpg`, `clergyman-1.jpg`..`5.jpg`) using the prompts in `docs/image-prompts.md` and wire each `"image": "images/<file>"` into `content/regency-1811.json`.
 3. If he wants Hertfordshire's own figures checked, read Arthur Young's *General View of the Agriculture of Hertfordshire* (1804) on HathiTrust (records 008421500 and 100142208) for wages, rents, farm sizes and poor rates. Those hosts were out of reach from the cloud workspace.
 
 ### Only a phone can confirm
@@ -71,6 +69,10 @@ Checked against the sources now listed in the content file:
 ## Changelog
 
 Newest first.
+
+### 2.0.0
+
+26 December 2026. Visual overhaul: generated watercolour-and-ink portraits for all six lives, a parish panorama cover, and painted scenes for John Pollard's morning; added 25 bespoke Regency SVG scene vignettes (`src/scenes.js`); upgraded the 2D parish map with Georgian architecture, candlelit dusk/night windows, autumn woodland, compass rose, scale bar, and clickable portrait pins; added a fullscreen lightbox, timeline scene ticks, visual place scene strips, and a Scenes gallery; fixed literal `"null"` rendering, nested source link formatting, and map/toast overlaps.
 
 ### 1.0.0
 

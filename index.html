@@ -20,6 +20,7 @@
   <button class="brand" id="brand" type="button" aria-label="Back to the start">Wenbury<span>1811</span></button>
   <nav class="top-nav" aria-label="Views">
     <button type="button" id="nav-lives">Lives</button>
+    <button type="button" id="nav-gallery">Scenes</button>
     <button type="button" id="nav-compare">Compare</button>
     <button type="button" id="nav-money" aria-pressed="false">Money</button>
     <button type="button" id="nav-about">About</button>
@@ -37,8 +38,14 @@
   <button type="button" class="round play" id="play" aria-label="Play the day">▶</button>
   <button type="button" class="round" id="next" aria-label="Later">›</button>
   <div class="clock-face">
-    <output id="time" class="time">5:00 am</output>
-    <input type="range" id="slider" aria-label="Time of day" step="5">
+    <div class="clock-head">
+      <output id="time" class="time">5:00 am</output>
+      <span id="light-label" class="light-label">Before dawn</span>
+    </div>
+    <div class="slider-wrap">
+      <input type="range" id="slider" aria-label="Time of day" step="5">
+      <div class="scene-ticks" id="scene-ticks" aria-label="Scenes in this day"></div>
+    </div>
   </div>
 </section>
 
@@ -52,6 +59,11 @@
     <button type="button" class="panel-close" id="panel-close" aria-label="Close">×</button>
     <div id="panel-body"></div>
   </div>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Picture view" hidden>
+  <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close picture">×</button>
+  <div class="lightbox-body" id="lightbox-body"></div>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>
