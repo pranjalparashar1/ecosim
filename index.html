@@ -1,34 +1,61 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The Dollar Counter</title>
-<meta name="description" content="A little drawn game about what moves the rupee.">
-<meta name="theme-color" content="#f1ece0">
+<meta name="theme-color" content="#e9e0c8">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Dollar Counter">
-<script>
-  // Runs before the first paint, so the page never flashes the other theme.
-  window.setTheme = function () {
-    var dark = matchMedia('(prefers-color-scheme: dark)').matches;
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#26221d' : '#f1ece0';
-  };
-  setTheme();
-  try {
-    if (localStorage.getItem('dollarcounter.curtain.v1')) document.documentElement.dataset.curtain = 'on';
-  } catch (e) { /* Storage is blocked. There is no curtain to show. */ }
-</script>
-<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Wenbury 1811">
+<meta name="description" content="A day in an English country parish in 1811, seen through four lives, with the money that moves between them.">
+<title>A Day in Wenbury, 1811</title>
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main id="app"></main>
-<div id="curtain" aria-hidden="true"></div>
-<noscript>This game needs JavaScript to run.</noscript>
+<header class="top">
+  <button class="brand" id="brand" type="button" aria-label="Back to the start">Wenbury<span>1811</span></button>
+  <nav class="top-nav" aria-label="Views">
+    <button type="button" id="nav-lives">Lives</button>
+    <button type="button" id="nav-compare">Compare</button>
+    <button type="button" id="nav-money" aria-pressed="false">Money</button>
+    <button type="button" id="nav-about">About</button>
+  </nav>
+</header>
+
+<main class="stage">
+  <div class="map-wrap" id="map"><p class="loading">Drawing the parish…</p></div>
+  <div class="now" id="now" aria-live="polite"></div>
+  <div class="legend" id="legend" hidden></div>
+</main>
+
+<section class="clock" aria-label="Time of day">
+  <button type="button" class="round" id="prev" aria-label="Earlier">‹</button>
+  <button type="button" class="round play" id="play" aria-label="Play the day">▶</button>
+  <button type="button" class="round" id="next" aria-label="Later">›</button>
+  <div class="clock-face">
+    <output id="time" class="time">5:00 am</output>
+    <input type="range" id="slider" aria-label="Time of day" step="5">
+  </div>
+</section>
+
+<aside class="sheet" id="sheet" aria-live="polite" hidden>
+  <button type="button" class="sheet-close" id="sheet-close" aria-label="Close">×</button>
+  <div class="sheet-body" id="sheet-body"></div>
+</aside>
+
+<div class="panel" id="panel" role="dialog" aria-modal="true" hidden>
+  <div class="panel-inner">
+    <button type="button" class="panel-close" id="panel-close" aria-label="Close">×</button>
+    <div id="panel-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

@@ -1,16 +1,16 @@
 {
-  "name": "The Dollar Counter",
-  "short_name": "Dollar Counter",
-  "description": "A little drawn game about what moves the rupee.",
+  "name": "A Day in Wenbury, 1811",
+  "short_name": "Wenbury 1811",
+  "description": "A day in an English country parish in 1811, seen through four lives, with the money that moves between them.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f1ece0",
-  "theme_color": "#f1ece0",
+  "orientation": "any",
+  "background_color": "#efe7d2",
+  "theme_color": "#efe7d2",
   "icons": [
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }

@@ -1,14 +1,15 @@
 {
-  "name": "the-dollar-counter",
-  "version": "5.0.0",
+  "name": "wenbury-1811",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A little drawn game about what moves the rupee.",
+  "description": "A day in an English country parish in 1811, seen through four lives, with the money that moves between them.",
   "scripts": {
     "start": "node scripts/serve.mjs",
     "test": "node --test tests/*.test.mjs",
     "check": "node scripts/check.mjs",
     "build": "node scripts/build.mjs",
-    "e2e": "node tests/e2e.mjs"
+    "prompts": "node scripts/prompts.mjs",
+    "icons": "node scripts/icons.mjs"
   }
 }
