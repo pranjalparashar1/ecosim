@@ -30,7 +30,9 @@ for (const path of shell) if (path !== './' && !existsSync(path)) problems.push(
 for (const file of readdirSync('src')) if (!shell.includes(`src/${file}`)) problems.push(`sw.js does not cache src/${file}`);
 
 const content = JSON.parse(readFileSync('content/regency-1811.json', 'utf8'));
+if (content.meta.coverImage && !existsSync(content.meta.coverImage)) problems.push(`meta: coverImage ${content.meta.coverImage} is missing`);
 for (const life of content.lives) {
+  if (life.portrait && !existsSync(life.portrait)) problems.push(`${life.id}: portrait ${life.portrait} is missing`);
   for (const entry of life.timeline) {
     if (entry.scene?.image && !existsSync(entry.scene.image)) problems.push(`${life.id}: image ${entry.scene.image} is missing`);
   }

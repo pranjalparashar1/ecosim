@@ -4,12 +4,14 @@ import {
   clockLabel, compareAt, entryAt, flowById, hoursAwake, imagePrompts, lifeById, lightAt,
   nextScene, orderedLives, placeById, previousScene, sceneAt, scenesOf, sourcesFor, toMinutes, whoIsAt,
 } from './engine.js';
-import { drawMap, placeholderScene } from './map.js';
+import { drawMap } from './map.js';
+import { drawSceneIllustration } from './scenes.js';
 import { BUILD } from './version.js';
 
 const CONTENT_URL = 'content/regency-1811.json';
 const SAVE_KEY = 'wenbury-1811';
 const PLAY_SPEED = 24; // game minutes per real second
+const LIGHT_LABELS = { night: 'Night', dawn: 'Dawn', day: 'Daylight', dusk: 'Dusk' };
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,7 +24,7 @@ function h(tag, attrs = {}, ...children) {
     else if (key === 'style') node.setAttribute('style', value);
     else node.setAttribute(key, value === true ? '' : value);
   }
-  for (const child of children.flat()) {
+  for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined || child === false) continue;
     node.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
@@ -79,6 +81,45 @@ async function copy(text) {
   toast('Copied');
 }
 
+// ---- Portraits, artwork & lightbox ------------------------------------------
+
+function avatar(life, { size = 'md' } = {}) {
+  if (life.portrait) {
+    return h('span', { class: `avatar avatar-${size}`, style: `--life:${life.color}` },
+      h('img', { src: life.portrait, alt: life.name, loading: 'lazy' }));
+  }
+  return h('span', { class: `life-badge avatar-${size}`, style: `--life:${life.color}` }, life.initial);
+}
+
+function renderArtwork(life, scene) {
+  if (scene.image) {
+    return h('img', { src: scene.image, alt: scene.title, loading: 'lazy' });
+  }
+  return drawSceneIllustration(life.id, scene.index, lightAt(scene.minutes));
+}
+
+function openLightbox(life, scene) {
+  const place = placeById(state.content, scene.place);
+  const body = $('lightbox-body');
+  const art = scene.image
+    ? h('img', { src: scene.image, alt: scene.title })
+    : drawSceneIllustration(life.id, scene.index, lightAt(scene.minutes));
+  body.replaceChildren(
+    h('figure', { class: 'lightbox-figure' },
+      art,
+      h('figcaption', {},
+        h('strong', {}, scene.title),
+        h('span', { class: 'lightbox-meta' }, `${life.name}, ${clockLabel(scene.minutes)}, ${place.name}`),
+        h('p', {}, scene.text))),
+  );
+  $('lightbox').hidden = false;
+  $('lightbox-close').focus({ preventScroll: true });
+}
+
+function closeLightbox() {
+  $('lightbox').hidden = true;
+}
+
 // ---- Tags and sources -------------------------------------------------------
 
 function tagMark(tag) {
@@ -100,17 +141,50 @@ function positions() {
   return state.content.lives.map((life) => [life.id, entryAt(life, state.minutes).place]);
 }
 
+function renderSceneTicks(life) {
+  const host = $('scene-ticks');
+  if (!life) {
+    host.replaceChildren();
+    return;
+  }
+  const min = toMinutes(state.content.meta.dayStart);
+  const max = toMinutes(state.content.meta.dayEnd);
+  const span = max - min;
+  const active = sceneAt(life, state.minutes);
+  host.replaceChildren(...scenesOf(life).map((scene) => {
+    const pct = ((scene.minutes - min) / span) * 100;
+    const isActive = active && active.index === scene.index;
+    return h('button', {
+      type: 'button',
+      class: `scene-tick${isActive ? ' is-active' : ''}`,
+      style: `left:${pct.toFixed(2)}%;--life:${life.color}`,
+      title: `${clockLabel(scene.minutes)} — ${scene.title}`,
+      'aria-label': `Jump to ${scene.title} at ${clockLabel(scene.minutes)}`,
+      onclick: () => {
+        state.playing = false;
+        state.minutes = scene.minutes;
+        render();
+        save();
+        showScene(life.id, scene.index);
+      },
+    });
+  }));
+}
+
 function render() {
   const { content } = state;
   state.map.placeTokens(positions(), state.life);
   const life = state.life ? lifeById(content, state.life) : null;
   state.map.markPlace(life ? entryAt(life, state.minutes).place : null);
 
+  const light = lightAt(state.minutes);
   $('time').textContent = clockLabel(state.minutes);
+  $('light-label').textContent = state.minutes < 6 * 60 + 15 ? 'Before dawn' : LIGHT_LABELS[light];
   $('slider').value = String(state.minutes);
-  document.body.dataset.light = lightAt(state.minutes);
+  document.body.dataset.light = light;
   $('play').textContent = state.playing ? '❚❚' : '▶';
   $('play').setAttribute('aria-label', state.playing ? 'Pause' : 'Play the day');
+  renderSceneTicks(life);
 
   const now = $('now');
   if (life) {
@@ -118,8 +192,9 @@ function render() {
     const place = placeById(content, entry.place);
     now.replaceChildren(
       h('button', { class: 'now-chip', type: 'button', style: `--life:${life.color}`, onclick: () => openPanel('lives') },
-        h('span', { class: 'dot' }), h('strong', {}, life.name), ' ', h('span', { class: 'muted' }, life.role)),
-      h('p', { class: 'now-line' }, entry.doing, h('span', { class: 'muted' }, ` · ${place.name}`)),
+        avatar(life, { size: 'xs' }),
+        h('span', { class: 'now-who' }, h('strong', {}, life.name), h('span', { class: 'muted' }, life.role))),
+      h('p', { class: 'now-line' }, entry.doing, h('span', { class: 'muted' }, ` at ${place.name}`)),
     );
   } else {
     now.replaceChildren(h('p', { class: 'now-line' }, 'Everyone in the parish. ', h('button', { type: 'button', class: 'link', onclick: () => openPanel('lives') }, 'Choose a life to follow')));
@@ -197,7 +272,7 @@ function step(direction) {
 
 function openSheet(kind, id, body) {
   state.sheet = { kind, id };
-  $('sheet-body').replaceChildren(...body);
+  $('sheet-body').replaceChildren(...body.flat(Infinity).filter((n) => n !== null && n !== undefined && n !== false));
   const sheet = $('sheet');
   sheet.hidden = false;
   sheet.dataset.kind = kind;
@@ -251,15 +326,15 @@ function closeSheet() {
 }
 
 function sceneArt(life, scene) {
-  const place = placeById(state.content, scene.place);
-  if (scene.image) {
-    return h('figure', { class: 'art' }, h('img', { src: scene.image, alt: scene.title, loading: 'lazy' }));
-  }
-  const prompt = `${scene.prompt} ${state.content.meta.styleSentence}`;
-  return h('figure', { class: 'art art-placeholder' },
-    placeholderScene(place.kind, lightAt(scene.minutes)),
-    h('figcaption', {}, 'Picture to come. ',
-      h('button', { type: 'button', class: 'link', onclick: () => copy(prompt) }, 'Copy its prompt')));
+  return h('figure', { class: 'art' },
+    h('button', {
+      type: 'button',
+      class: 'art-trigger',
+      'aria-label': `Enlarge picture: ${scene.title}`,
+      onclick: () => openLightbox(life, scene),
+    },
+    renderArtwork(life, scene),
+    h('span', { class: 'art-expand', 'aria-hidden': 'true' }, '⤢')));
 }
 
 function objectButton(life, scene, object, i) {
@@ -297,7 +372,11 @@ function showScene(lifeId, index, { quiet = false } = {}) {
   const open = state.openObject !== null ? scene.objects[state.openObject] : null;
   const parent = life.parent ? lifeById(state.content, life.parent) : null;
   openSheet('scene', `${lifeId}:${index}`, [
-    h('p', { class: 'kicker', style: `--life:${life.color}` }, h('span', { class: 'dot' }), `${clockLabel(scene.minutes)} · ${place.name}`),
+    h('div', { class: 'scene-header' },
+      avatar(life, { size: 'sm' }),
+      h('div', { class: 'scene-head-text' },
+        h('p', { class: 'kicker', style: `--life:${life.color}` }, `${life.name}, ${clockLabel(scene.minutes)}`),
+        h('p', { class: 'kicker-place' }, place.name))),
     h('h2', {}, scene.title),
     sceneArt(life, scene),
     h('p', { class: 'scene-text' }, tagMark(scene.tag), ' ', scene.text),
@@ -315,21 +394,42 @@ function showScene(lifeId, index, { quiet = false } = {}) {
   $('sheet').scrollTop = quiet ? $('sheet').scrollTop : 0;
 }
 
+function scenesAtPlace(placeId) {
+  const out = [];
+  for (const life of orderedLives(state.content)) {
+    for (const scene of scenesOf(life)) {
+      if (scene.place === placeId) out.push({ life, scene });
+    }
+  }
+  return out;
+}
+
 function showPlace(placeId) {
   const { content } = state;
   const place = placeById(content, placeId);
   const here = whoIsAt(content, placeId, state.minutes);
   const homeOf = content.lives.filter((life) => life.home === placeId);
   const flows = content.flows.filter((f) => f.from === placeId || f.to === placeId);
+  const placeScenes = scenesAtPlace(placeId);
   openSheet('place', placeId, [
     h('p', { class: 'kicker' }, clockLabel(state.minutes)),
     h('h2', {}, place.name),
     h('p', {}, place.note),
     homeOf.length > 0 && h('p', { class: 'muted' }, 'Home of ', homeOf.map((l, i) => [i ? ' and ' : '', l.name]), '.'),
+    placeScenes.length > 0 && h('div', { class: 'place-scenes' },
+      h('p', { class: 'objects-label' }, 'Scenes here'),
+      h('div', { class: 'scene-strip' }, placeScenes.map(({ life, scene }) => h('button', {
+        type: 'button',
+        class: 'scene-thumb',
+        onclick: () => jumpToScene(life.id, scene.index),
+      },
+      h('span', { class: 'scene-thumb-art' }, renderArtwork(life, scene)),
+      h('span', { class: 'scene-thumb-title' }, scene.title),
+      h('span', { class: 'scene-thumb-meta' }, `${life.name}, ${clockLabel(scene.minutes)}`))))),
     here.length > 0 && h('div', { class: 'here' },
       h('p', { class: 'objects-label' }, 'Here now'),
       here.map((life) => h('button', { type: 'button', class: 'row', style: `--life:${life.color}`, onclick: () => chooseLife(life.id, { keepTime: true }) },
-        h('span', { class: 'dot' }), h('span', {}, h('strong', {}, life.name), ` ${entryAt(life, state.minutes).doing.toLowerCase()}`)))),
+        avatar(life, { size: 'xs' }), h('span', {}, h('strong', {}, life.name), ` ${entryAt(life, state.minutes).doing.toLowerCase()}`)))),
     flows.length > 0 && h('div', {},
       h('p', { class: 'objects-label' }, 'Money in and out'),
       h('div', { class: 'objects' }, flows.map((flow) => h('button', { type: 'button', class: 'object', style: `--flow:${content.flowTypes[flow.type].color}`, onclick: () => showFlow(flow.id, { turnOn: true }) },
@@ -389,13 +489,13 @@ function renderLegend() {
   state.map.highlightFlow(state.moneyFocus);
 }
 
-// ---- Full panels: start, lives, compare, about ------------------------------
+// ---- Full panels: start, lives, gallery, compare, about ---------------------
 
 function openPanel(kind, options = {}) {
   state.playing = false;
   render();
-  const body = { start: startPanel, lives: livesPanel, compare: comparePanel, about: aboutPanel }[kind](options);
-  $('panel-body').replaceChildren(...body);
+  const body = { start: startPanel, lives: livesPanel, gallery: galleryPanel, compare: comparePanel, about: aboutPanel }[kind](options);
+  $('panel-body').replaceChildren(...body.flat(Infinity).filter((n) => n !== null && n !== undefined && n !== false));
   const panel = $('panel');
   panel.hidden = false;
   panel.dataset.kind = kind;
@@ -408,27 +508,30 @@ function closePanel() {
   save();
 }
 
-function lifeCard(life, { small = false } = {}) {
+function lifeCard(life, { small = false, showSummary = false } = {}) {
   const scenes = scenesOf(life);
   return h('button', { type: 'button', class: `life-card${small ? ' small' : ''}${state.life === life.id ? ' is-current' : ''}`, style: `--life:${life.color}`, onclick: () => chooseLife(life.id) },
-    h('span', { class: 'life-badge' }, life.initial),
+    avatar(life, { size: small ? 'sm' : 'lg' }),
     h('span', { class: 'life-text' },
       h('strong', {}, life.name), h('span', { class: 'muted' }, ` ${life.role}`),
+      showSummary && life.summary && h('span', { class: 'life-summary' }, life.summary),
       !small && h('span', { class: 'life-income' }, life.income),
       h('span', { class: 'life-meta' }, `${scenes.length} scenes, from ${clockLabel(scenes[0].minutes)}`)));
 }
 
-function livesBlock() {
+function livesBlock({ showSummary = false } = {}) {
   const { content } = state;
   return content.lives.filter((l) => !l.parent).map((life) => {
     const linked = content.lives.filter((l) => l.parent === life.id);
-    return h('div', { class: 'life-group' }, lifeCard(life), linked.map((l) => lifeCard(l, { small: true })));
+    return h('div', { class: 'life-group' }, lifeCard(life, { showSummary }), linked.map((l) => lifeCard(l, { small: true, showSummary })));
   });
 }
 
 function startPanel() {
   const { meta } = state.content;
   return [
+    meta.coverImage && h('figure', { class: 'cover-art' },
+      h('img', { src: meta.coverImage, alt: 'Watercolour panorama of Wenbury parish in October 1811' })),
     h('p', { class: 'kicker' }, meta.date),
     h('h1', {}, meta.title),
     h('p', { class: 'lead' }, meta.subtitle),
@@ -436,14 +539,50 @@ function startPanel() {
     h('h3', {}, 'Choose a life'),
     ...livesBlock(),
     h('div', { class: 'note-actions' },
-      h('button', { type: 'button', class: 'pill', onclick: () => { closePanel(); chooseLife(null); } }, 'Just look at the parish'),
+      h('button', { type: 'button', class: 'pill', onclick: () => { closePanel(); chooseLife(null); } }, 'Explore the parish map'),
+      h('button', { type: 'button', class: 'pill', onclick: () => openPanel('gallery') }, 'Browse all scenes'),
       h('button', { type: 'button', class: 'pill', onclick: () => { closePanel(); setMoney(true); } }, 'Follow the money')),
   ];
 }
 
 function livesPanel() {
-  return [h('h2', {}, 'Whose day?'), h('p', { class: 'muted' }, 'Each life is the same Thursday, seen in five scenes or fewer.'), ...livesBlock(),
+  return [h('h2', {}, 'Whose day?'), h('p', { class: 'muted' }, 'Each life is the same Thursday, seen in five scenes or fewer.'), ...livesBlock({ showSummary: true }),
     state.life && h('button', { type: 'button', class: 'pill', onclick: () => { closePanel(); chooseLife(null); } }, 'Stop following anyone')];
+}
+
+function galleryPanel({ lifeId = null } = {}) {
+  const lives = orderedLives(state.content);
+  const shown = lifeId ? lives.filter((l) => l.id === lifeId) : lives;
+  return [
+    h('h2', {}, 'Scenes of Wenbury'),
+    h('p', { class: 'muted' }, 'Tap any picture to step straight into that hour on the parish map.'),
+    h('div', { class: 'hours', role: 'group', 'aria-label': 'Filter by person' },
+      h('button', { type: 'button', class: `hour${!lifeId ? ' is-on' : ''}`, 'aria-pressed': !lifeId ? 'true' : 'false', onclick: () => openPanel('gallery') }, 'All'),
+      ...lives.map((l) => h('button', {
+        type: 'button',
+        class: `hour${lifeId === l.id ? ' is-on' : ''}`,
+        'aria-pressed': lifeId === l.id ? 'true' : 'false',
+        onclick: () => openPanel('gallery', { lifeId: l.id }),
+      }, l.name))),
+    ...shown.map((life) => h('section', { class: 'gallery-section' },
+      h('div', { class: 'gallery-person' },
+        avatar(life, { size: 'sm' }),
+        h('div', {},
+          h('strong', {}, life.name),
+          h('span', { class: 'muted small' }, ` — ${life.role}`))),
+      h('div', { class: 'gallery-grid' }, scenesOf(life).map((scene) => {
+        const place = placeById(state.content, scene.place);
+        return h('button', {
+          type: 'button',
+          class: 'gallery-card',
+          onclick: () => jumpToScene(life.id, scene.index),
+        },
+        h('span', { class: 'gallery-art' }, renderArtwork(life, scene)),
+        h('span', { class: 'gallery-caption' },
+          h('strong', {}, scene.title),
+          h('span', { class: 'muted small' }, `${clockLabel(scene.minutes)}, ${place.name}`)));
+      })))),
+  ];
 }
 
 function comparePanel({ minutes } = {}) {
@@ -458,11 +597,11 @@ function comparePanel({ minutes } = {}) {
     h('div', { class: 'compare' }, rows.map(({ life, entry, place, asleep }) => {
       const awake = hoursAwake(life, at);
       return h('button', { type: 'button', class: `compare-row${life.parent ? ' linked' : ''}${asleep ? ' asleep' : ''}`, style: `--life:${life.color}`, onclick: () => { state.minutes = at; closePanel(); chooseLife(life.id, { keepTime: true }); } },
-        h('span', { class: 'life-badge' }, life.initial),
+        avatar(life, { size: 'sm' }),
         h('span', { class: 'compare-text' },
           h('strong', {}, life.name), h('span', { class: 'muted' }, ` ${life.role}`),
           h('span', { class: 'compare-doing' }, entry.doing),
-          h('span', { class: 'compare-meta' }, asleep ? place.name : `${place.name} · up ${awake < 1 ? 'under an hour' : `${Math.floor(awake)} hour${Math.floor(awake) === 1 ? '' : 's'}`}`)));
+          h('span', { class: 'compare-meta' }, asleep ? place.name : `${place.name}, up ${awake < 1 ? 'under an hour' : `${Math.floor(awake)} hour${Math.floor(awake) === 1 ? '' : 's'}`}`)));
     })),
     h('p', { class: 'muted small' }, tagMark('recon'), ' The hours are reconstructions built from the sources in About.'),
   ];
@@ -494,7 +633,20 @@ function aboutPanel() {
   ];
 }
 
-// ---- Choosing a life --------------------------------------------------------
+// ---- Choosing a life or jumping to a scene ----------------------------------
+
+function jumpToScene(lifeId, sceneIndex) {
+  closePanel();
+  const life = lifeById(state.content, lifeId);
+  const scene = scenesOf(life)[sceneIndex];
+  if (!scene) return;
+  state.life = lifeId;
+  state.playing = false;
+  state.minutes = scene.minutes;
+  render();
+  save();
+  showScene(lifeId, sceneIndex);
+}
 
 function chooseLife(lifeId, { keepTime = false } = {}) {
   closePanel();
@@ -530,6 +682,7 @@ async function start() {
   state.map = drawMap($('map'), content, {
     onPlace: (id) => showPlace(id),
     onFlow: (id) => showFlow(id),
+    onLife: (id) => chooseLife(id, { keepTime: true }),
   });
 
   const measure = () => document.documentElement.style.setProperty('--clock-h', `${document.querySelector('.clock').offsetHeight}px`);
@@ -550,17 +703,21 @@ async function start() {
   $('sheet-close').addEventListener('click', closeSheet);
   $('panel-close').addEventListener('click', closePanel);
   $('panel').addEventListener('click', (event) => { if (event.target === $('panel')) closePanel(); });
+  $('lightbox-close').addEventListener('click', closeLightbox);
+  $('lightbox').addEventListener('click', (event) => { if (event.target === $('lightbox')) closeLightbox(); });
   $('brand').addEventListener('click', () => openPanel('start'));
   $('nav-lives').addEventListener('click', () => openPanel('lives'));
+  $('nav-gallery').addEventListener('click', () => openPanel('gallery'));
   $('nav-compare').addEventListener('click', () => openPanel('compare'));
   $('nav-about').addEventListener('click', () => openPanel('about'));
   $('nav-money').addEventListener('click', () => setMoney(!state.money));
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
-      if (!$('panel').hidden) closePanel();
+      if (!$('lightbox').hidden) closeLightbox();
+      else if (!$('panel').hidden) closePanel();
       else if (state.sheet) closeSheet();
     }
-    if (!$('panel').hidden || event.target.closest?.('input, textarea')) return;
+    if (!$('lightbox').hidden || !$('panel').hidden || event.target.closest?.('input, textarea')) return;
     if (event.key === 'ArrowRight') step(1);
     if (event.key === 'ArrowLeft') step(-1);
   });

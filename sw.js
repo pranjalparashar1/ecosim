@@ -10,7 +10,7 @@ const BUILD = '__BUILD__';
 const CACHE = 'wenbury-1811';
 const OLD_PREFIX = 'dollar-counter';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'content/regency-1811.json',
-  'src/app.js', 'src/engine.js', 'src/map.js', 'src/version.js', 'icons/icon.svg', 'icons/icon-180.png'];
+  'src/app.js', 'src/engine.js', 'src/map.js', 'src/scenes.js', 'src/version.js', 'icons/icon.svg', 'icons/icon-180.png'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
